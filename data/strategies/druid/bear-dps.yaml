@@ -167,11 +167,12 @@ rows:
     when: not pack and mangle_ok
     relevance: normal + 8.7
   # S4: Maul, held while the Swell is capped without the Lacerate stacks to spend it, or while Pulverize pools rage
-  # (before Pulverize is trained there is nothing to hold for)
+  # (before Pulverize is trained there is nothing to hold for). Never held under Berserk (GS5 C1, BEAR-CDH-REPORT A):
+  # Berserk keeps the Swell at 5 and nothing consumes it, so the cap hold would drop Maul for the whole window
   - do: bear dps held maul
     when: >-
       not pack and maul_ok and not pool
-      and not (known(200421) and stacks(self, 200426, own) >= 5 and stacks(target, 33745, own) < 3)
+      and (berserk or not (known(200421) and stacks(self, 200426, own) >= 5 and stacks(target, 33745, own) < 3))
     relevance: normal + 8.6
   # S5: Savage Bite at 2 Tooth and Claw charges, or 1 about to run out
   - do: bear dps capped bite
@@ -179,27 +180,32 @@ rows:
       not pack and known(200439) and alive(target)
       and (stacks(self, 200438, own) >= 2 or (stacks(self, 200438, own) >= 1 and remaining(self, 200438, own) < 2000))
     relevance: normal + 8.5
-  # S6: Lacerate up to 3 stacks, and refreshed before it drops
+  # S6: Lacerate up to 3 stacks, and refreshed before it drops. Under Berserk only the refresh (GS5 C1, BEAR-CDH-REPORT
+  # A): Thrash, Savage Bite and Maul go ahead of stacking, which falls to S10
   - do: bear dps lacerate
     when: >-
       not pack and not pool and known(33745) and alive(target)
-      and (stacks(target, 33745, own) < 3 or remaining(target, 33745, own) < 4000)
+      and ((stacks(target, 33745, own) < 3 and not berserk) or remaining(target, 33745, own) < 4000)
     relevance: normal + 8.4
   # S7: Thrash when its armor debuff is gone or nearly gone
   - do: bear dps thrash
     when: not pack and not pool and thrash_ok and not armor_up
     relevance: normal + 8.3
-  # S8: Savage Bite with a charge, unless the Swell is nearly full and Pulverize is waiting for it
+  # S8: Savage Bite with a charge, unless the Swell is nearly full and Pulverize is waiting for it (under Berserk
+  # Pulverize consumes no Swell, so it never waits: GS5 C1)
   - do: bear dps savage bite
     when: >-
       not pack and known(200439) and alive(target) and stacks(self, 200438, own) >= 1
-      and (stacks(self, 200426, own) < 4 or not known(200421))
+      and (stacks(self, 200426, own) < 4 or not known(200421) or berserk)
     relevance: normal + 8.2
   # S9: Maul
   - do: bear dps maul
     when: not pack and not pool and maul_ok
     relevance: normal + 8.1
-  # S10: Lacerate as the rage filler at 50 rage
+  # S10: Lacerate as the rage filler at 50 rage, and under Berserk the stacking to 3 for Pulverize (S6 leaves it here,
+  # below Thrash, Savage Bite and Maul: GS5 C1)
   - do: bear dps filler lacerate
-    when: not pack and not pool and known(33745) and alive(target) and rage >= 50
+    when: >-
+      not pack and not pool and known(33745) and alive(target)
+      and (rage >= 50 or (berserk and stacks(target, 33745, own) < 3))
     relevance: normal + 8

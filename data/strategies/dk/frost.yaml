@@ -77,7 +77,8 @@
 #   15 s or more from ready (`breath_63_window`), Frost Strike (N7) holds so the bar can reach 80, and Breath (N5, above
 #   the near-cap Frost Strike, which would otherwise take the 80 to 99 band first) goes at 80. The Pillar window and the
 #   15 s before it keep Frost Strike for the window. A Breath of 25 to 35 s may run into the next Pillar by a few
-#   seconds.
+#   seconds. Fallback (GS5 C1): Breath ready for 5 s or more opens the window too, even with Pillar under 15 s away,
+#   since at high Cooldown Haste Pillar (26 s aura, 40 s cooldown) leaves no 15 s gap and Breath was never cast.
 #
 # Rune budget (S2b-1 report, L12): Howling Blast (Frost + Unholy) fires on a low Frost Fever (15 s duration, 3 s
 # threshold) and on Rime (free), so the paid casts are about 2.5 a minute (the dry model: 22% of the Obliterates),
@@ -136,9 +137,13 @@ conditions:
   breath_go: >-
     breath_build and breath_ready_base and in_range(target, 8)
     and ((pack and rp >= 80 and cone) or (not pack and near_cap)) and safe_breath
-  # The Obliteration build's plain Breath: ready, castable, not in Pillar and Pillar 15 s or more away
+  # The Obliteration build's plain Breath: ready, castable, not in Pillar and Pillar 15 s or more away, or Breath ready
+  # for 5 s or more (GS5 C1: at high Cooldown Haste Pillar comes back less than 15 s after its aura ends, so the
+  # window never opened). ready_for reads infinity for a Breath never cast, hence the combat_time guard
   breath_63_window: >-
-    not breath_build and breath_ready_base and not pillar and (not known(203280) or cooldown(203280) >= 15000)
+    not breath_build and breath_ready_base and not pillar
+    and (not known(203280) or cooldown(203280) >= 15000
+    or (ready_for(203306) >= 5000 and (ready_for(203306) < 600000 or combat_time() > 5000)))
     and safe_breath
   pillar_ok: pillar or not known(203280) or cooldown(203280) > 8000
   # Pillar of Frost's second arm: the Obliteration style (and every bot before Breath is learned)

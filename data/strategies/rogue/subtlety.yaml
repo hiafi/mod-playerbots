@@ -93,6 +93,11 @@ conditions:
   tank_held: value("rogue tank holds") and time_since_target_change() >= 5000
   snd_up: aura(self, 5171, own)
   lingering: stacks(self, 204156, own) > 0
+  # GS5 C1: the Rupture refresh is due (the "otherwise" Rupture row's terms, Shadowed or not). Death from Above and the
+  # Dance it pairs with wait one finisher while it holds, so the 5 points go to Rupture (the Shadowed Rupture row or
+  # the "otherwise" one) instead of the extra Death from Above that Cooldown Haste brings
+  rupture_due: >-
+    known("rupture") and single and cp == 5 and long_lived and remaining(target, 1943, own) < 2000
 rows:
   # ---- Setup: the poisons (out of combat too: the non-combat strategy has the same rows) ----
   # One Lethal (Instant below 30, Deadly from 30: PickLethalPoison) and one Non-lethal (Crippling): Subtlety has no
@@ -108,18 +113,19 @@ rows:
   # ---- Off the global cooldown (guide: checked every update) ----
   # O1a: Shadow Dance with Death from Above (the single target order: Dance, then Death from Above in the next
   # update), not Shadowed, and only when the Death from Above row may play (`rot`: not airborne, the opener had its
-  # chance). The action name stays "subt dance flight"
+  # chance). The action name stays "subt dance flight". Not while the Rupture refresh is due (GS5 C1)
   - do: subt dance flight
-    when: dance_ready and dfa_dance and not shadowed and in_combat and rot
+    when: dance_ready and dfa_dance and not shadowed and in_combat and rot and not rupture_due
     relevance: high + 6.5
   # (O1b, the pack's Dance before Death from Above, is in subtlety-pack.yaml)
   # O1c: otherwise: not Shadowed, not stealthed (Ambush from Stealth goes first), not airborne, 3 combo points or fewer
-  # (Premeditation's 2 would be wasted at 4-5), 60 energy, and Death from Above not within 2 s (the Dance waits for it)
-  # or not learned
+  # (Premeditation's 2 would be wasted at 4-5), 40 energy, and Death from Above not within 2 s (the Dance waits for it)
+  # or not learned. Energy gate 60 -> 40 (GS5 C1): at 60 the Dance waited for energy, not its cooldown, so Cooldown
+  # Haste never reached it; 40 plus the Dance's regen still covers an Ambush (45)
   - do: subt dance
     when: >-
       dance_ready and in_combat and target_alive and not shadowed and not stealthed and not airborne
-      and cp <= 3 and en >= 60 and (not known(204148) or cooldown(204148) > 2000 or cp <= 2)
+      and cp <= 3 and en >= 40 and (not known(204148) or cooldown(204148) > 2000 or cp <= 2)
     relevance: high + 6.3
   # O2: Vanish in combat, not Shadowed, Shadow Dance's cooldown over 8 s, 3 combo points or fewer, 45 energy, on a
   # long-lived target; Ambush follows (the stealthed row). Q5: allowed only after the tank has held the target 5 s
@@ -195,12 +201,14 @@ rows:
   # rows (with Death from Above on a single target, first on a pack). Hold (GS5 P1b, user ruling A): not Shadowed and
   # Shadow Dance comes within 2.5 s, a 5 point Death from Above waits for it (the rework doc pairs them), so the
   # landing is Hidden; then the Dance row goes first. The Eviscerate row already waits while Death from Above is
-  # ready, so the points are kept
+  # ready, so the points are kept. GS5 C1: not while the Rupture refresh is due (`rupture_due`): Rupture takes those 5
+  # points first and Death from Above the next 5
   - do: subt death from above
     when: >-
       rot and dfa_ready
       and (cp == 5 or (cp >= 1 and not boss(target) and lifetime(target) < 3 and combat_time() >= 4000))
       and (shadowed or cp < 5 or not known(51713) or cooldown(51713) == 0 or cooldown(51713) > 2500)
+      and not rupture_due
     relevance: normal + 9.95
 
   # ---- Single target, while Shadowed ----
