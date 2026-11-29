@@ -1995,13 +1995,14 @@ Playerbots.PremadeSpecLink.2.6.80 = 0303303301020003013323000030333003021
 # decoded as garbage too, this server has no PvP, and ChangeTalentsAction stops listing at the first empty name. Their
 # RandomClassSpecProb/RandomClassSpecIndex lines below stay (probability 0).
 # Beast Mastery (spec 3.0): Command I and II with .30, Bestial Wrath and Beast Cleave with .45, Cobra Shot 3 and
-# Stampede with .60.
+# Stampede with .60. GS5 P2 (2026-11-29): .60 / .80 take Cobra Strikes 3 (10/20/30% Arcane Shot reset) for Longevity 3;
+# was 023023301301031120222211033003331--.
 Playerbots.PremadeSpecName.3.0 = bm pve
 Playerbots.PremadeSpecGlyph.3.0 = 42912,43350,42902,43351,43338,42914
 Playerbots.PremadeSpecLink.3.0.30 = 0330233013020001--
 Playerbots.PremadeSpecLink.3.0.45 = 03302330130303112000231101--
-Playerbots.PremadeSpecLink.3.0.60 = 023023301301031120222211033003331--
-Playerbots.PremadeSpecLink.3.0.80 = 023023301301031120222211033003331--
+Playerbots.PremadeSpecLink.3.0.60 = 023023301301031120222211033033031--
+Playerbots.PremadeSpecLink.3.0.80 = 023023301301031120222211033033031--
 # Marksmanship (spec 3.1): Sniper's Mark comes with .30, Viper's Mark and Readiness with .45, Falcon's Mark, Trick Shots,
 # Triangulation and Chimera Shot with .60.
 Playerbots.PremadeSpecName.3.1 = mm pve
@@ -2458,8 +2459,8 @@ Playerbots.PremadeSpecLink.9.5.80 = --3333200210220133030113023310231
 
 Playerbots.PremadeSpecName.11.0 = balance pve
 Playerbots.PremadeSpecGlyph.11.0 = 40916,43331,40921,43335,44922,40919
-Playerbots.PremadeSpecLink.11.0.60 = 303301313203031303301330131031
-Playerbots.PremadeSpecLink.11.0.80 = 303301313203031303301330131031
+Playerbots.PremadeSpecLink.11.0.60 = 303301313203221303301330031031
+Playerbots.PremadeSpecLink.11.0.80 = 303301313203221303301330031031
 Playerbots.PremadeSpecName.11.1 = bear pve
 Playerbots.PremadeSpecGlyph.11.1 = 40897,43331,46372,43335,43332,40899
 Playerbots.PremadeSpecLink.11.1.60 = -353020032130002003003300120333200031
@@ -2474,8 +2475,8 @@ Playerbots.PremadeSpecLink.11.3.60 = -350023002032302300023003103303001301
 Playerbots.PremadeSpecLink.11.3.80 = -350023002032302300023003103303001301
 Playerbots.PremadeSpecName.11.4 = balance pvp
 Playerbots.PremadeSpecGlyph.11.4 = 40921,43331,45622,43674,43335,45623
-Playerbots.PremadeSpecLink.11.4.60 = 303301313203031303301330131031
-Playerbots.PremadeSpecLink.11.4.80 = 303301313203031303301330131031
+Playerbots.PremadeSpecLink.11.4.60 = 303301313203221303301330031031
+Playerbots.PremadeSpecLink.11.4.80 = 303301313203221303301330031031
 Playerbots.PremadeSpecName.11.5 = cat pvp
 Playerbots.PremadeSpecGlyph.11.5 = 40902,43331,45601,43674,43335,40901
 Playerbots.PremadeSpecLink.11.5.60 = -350023002032302300023003103303001301
