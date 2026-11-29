@@ -155,12 +155,13 @@ rows:
       and aura(target, 1822, own)
     relevance: normal + 9.8
 
-  # G2: Tiger's Fury under 40 energy, never inside Berserk (DR28) or its Afterglow (GS5 C1: the two windows would stack
-  # past the GCD cap)
+  # G2: Tiger's Fury under 40 energy, never inside Berserk (DR28), and inside its Afterglow only in the last 5 s (GS5 C1
+  # held it for the whole Afterglow so the two windows would not stack past the GCD cap; C2 showed that wait cost one
+  # Tiger's Fury per 120 s and two per 300 s, and since GS5 C3 the surplus goes into Ferocious Bite at 2% per point)
   - do: cat tigers fury
     when: >-
       known(5217) and cooldown(5217) == 0 and alive(target) and energy < 40 and not berserking
-      and not afterglow
+      and (not afterglow or remaining(self, 200476) < 5000)
     relevance: normal + 9.7
 
   # 1: the Mangle debuff, while no combo-point cap is in the way

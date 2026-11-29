@@ -61,11 +61,13 @@ rows:
       and ((burn and lifetime(target) > 10)
       or (cooldown(12042) > 30000 and elite(target)))
     relevance: normal + 9.0
-  # Arcane Power (MG14): with Evocation ready or mana at 80%+, never under 50%
+  # Arcane Power (MG14): with Evocation ready or mana at 80%+, never under 50%, and (GS5 C3) only at 3+ Arcane Blast
+  # stacks, so the 15 s window covers full-stack Blasts and the Overload burst instead of the ramp after a Barrage or
+  # Evocation reset (C2: the window ran at 1,530 DPS against 1,538 outside it). Off the GCD, so it goes out between Blasts
   - do: arcane power
     when: >-
       target_alive and known(12042) and cooldown(12042) == 0 and not aura(self, 12042) and mana(self) >= 50
-      and (evocation_ready or mana(self) >= 80)
+      and (evocation_ready or mana(self) >= 80) and stacks(self, 36032) >= 3
     relevance: normal + 8.5
   # Overload in BURN at a full stack with 30%+ mana (MG16). No hold rule for "prefer inside Arcane Power".
   - do: arcane overload
