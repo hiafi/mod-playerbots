@@ -191,11 +191,14 @@ rows:
   - do: arms overpower::window
     when: not pack and known(7384) and alive(target) and stacks(self, 204403) >= 1 and window and pool_5
     relevance: normal + 9.05
-  # 9. Bladestorm with Avatar active and Colossus Smash more than 3 s away. No Mortal Strike gate (GS5 P4): Sudden
-  #    Death keeps resetting it, so the gate never held; a reset during the channel waits.
+  # 9. Bladestorm on cooldown inside a damage window: Avatar active, or (GS5 C7, user ruling Arms B) the Colossus Smash
+  #    window with 3 s or more left, so Cooldown Haste's extra Bladestorms are cast (C6: 1.47 casts per 300 s with or
+  #    without +300 rating, held for Avatar). Colossus Smash more than 3 s away (smash_far). No Mortal Strike gate (GS5
+  #    P4): Sudden Death keeps resetting it, so the gate never held; a reset during the channel waits.
   - do: arms bladestorm
     when: >-
-      not pack and known(46924) and cooldown(46924) == 0 and alive(target) and avatar_up
+      not pack and known(46924) and cooldown(46924) == 0 and alive(target)
+      and (avatar_up or (window and remaining(target, 204491, own) >= 3000))
       and smash_far and pool_25
     relevance: normal + 9
   # 10. Execute in the execute phase, rage 30 or more, Smash not about to be ready
