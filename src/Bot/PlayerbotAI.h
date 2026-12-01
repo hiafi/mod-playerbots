@@ -639,6 +639,10 @@ public:
     bool HasItemInInventory(uint32 itemId);
     std::vector<std::pair<Quest const*, uint32>> GetCurrentQuestsRequiringItemId(uint32 itemId);
     uint32 GetReactDelay();
+    // Custom: GS5 S6 - ms until the bot's GCD, cast or channel ends while in combat (0 out of combat or when nothing
+    // is running), and the react yield clamped to it, so a hasted GCD is pressed again on time.
+    uint32 GetCombatReadyDelay();
+    void YieldReactDelay();
 
     std::vector<Quest const*> GetAllCurrentQuests();
     std::vector<Quest const*> GetCurrentIncompleteQuests();
@@ -710,6 +714,8 @@ protected:
     bool spellInterruptRequested = false;
     ai::spell::OwnSpellResultLog ownSpellResults;
     ai::spell::SpellCastStamps spellCastStamps;
+    // Custom: GS5 S6 - the last spell this bot cast that starts a GCD; its StartRecoveryCategory probes the GCD
+    uint32 gcdProbeSpellId = 0;
     uint32 combatEngineStartMs = 0;
 };
 
