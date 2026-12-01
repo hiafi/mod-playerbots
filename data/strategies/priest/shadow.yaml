@@ -116,13 +116,14 @@ rows:
       and (surrender_main or surrender_fallback)
     relevance: normal + 9.8
 
-  # C2: Call of the Void at 75+ Madness when a tentacle is out or Mind Blast comes back within 3 s; not during
-  # Surrender, after Void Eruption, and not when Surrender is about to be cast on this elite instead. The hold only
-  # lasts while Surrender can come soon: with a healer in the group, or a target dying within 38 s (Surrender's 18 s
-  # window plus the 20 s hold); otherwise a bot with no healer would wait for it almost the whole fight
+  # C2: Call of the Void at 50+ Madness (75 once its own 25 is added, GS5 S5d) when a tentacle is out or Mind Blast
+  # comes back within 3 s; not during Surrender, after Void Eruption, and not when Surrender is about to be cast on
+  # this elite instead. The hold only lasts while Surrender can come soon: with a healer in the group, or a target
+  # dying within 38 s (Surrender's 18 s window plus the 20 s hold); otherwise a bot with no healer would wait for it
+  # almost the whole fight
   - do: shadow call of the void
     when: >-
-      known(200248) and cooldown(200248) == 0 and stacks(self, 200271) >= 75
+      known(200248) and cooldown(200248) == 0 and stacks(self, 200271) >= 50
       and (tentacles >= 1 or cooldown(8092) <= 3000) and not focus and ve_used
       and not (
         elite(target) and known(200269) and cooldown(200269) <= 20000
