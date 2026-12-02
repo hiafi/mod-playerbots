@@ -14,7 +14,7 @@
 # Shot 203958, Fan of Knives 51723. Auras: Opportunity 203983, Primed Powder 203985, Anticipation 203997.
 #
 # Guide lines, in order: 1 Blade Flurry, 2 Blade Rush, 3 Slice and Dice (the single line 1), 4 Killing Spree at 5 points
-# and 25 energy (no Adrenaline Rush condition: it hops), 5 Between the Eyes at 5 points with Powder 4 or more, 6
+# and 25 energy (no Adrenaline Rush condition: it hops), 5 Between the Eyes at 5 points with Powder 2 or more, 6
 # Eviscerate at 5 points, 7 Pistol Shot with Opportunity, 8 Fan of Knives at 50 energy on a big pack (6+) or without
 # Blade Flurry up, 9 Sinister Strike at 40 energy. Never Fan of Knives on fewer than 6 enemies while Blade Flurry is up.
 # Deviations (reported): `room` on Pistol Shot, Fan of Knives and Sinister Strike (no builder at 5 points unless
@@ -54,9 +54,9 @@ rows:
   - do: cmbt pack killing spree
     when: known(51690) and cooldown(51690) == 0 and pack and rot and cp == 5 and en >= 25
     relevance: normal + 9.98
-  # 5: Between the Eyes at 5 points with Powder 4 or more
+  # 5: Between the Eyes at 5 points with Powder 2 or more (one short of the 3-stack cap, GS5 S8)
   - do: cmbt pack bte
-    when: known(203959) and pack and rot and cp == 5 and stacks(self, 203985) >= 4
+    when: known(203959) and pack and rot and cp == 5 and stacks(self, 203985) >= 2
     relevance: normal + 9.97
   # 6: Eviscerate at 5 points
   - do: cmbt pack eviscerate

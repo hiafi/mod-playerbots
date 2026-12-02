@@ -175,9 +175,9 @@ rows:
   - do: cmbt pistol shot opportunity
     when: known(203958) and target_alive and stacks(self, 203983) >= 1 and room and en < 90
     relevance: normal + 9.7
-  # 9: Between the Eyes at 5 points with Powder 4+ and En Garde over 5 s left
+  # 9: Between the Eyes at 5 points with Powder 2+ (one short of the 3-stack cap, GS5 S8) and En Garde over 5 s left
   - do: cmbt bte loaded
-    when: known(203959) and target_alive and cp == 5 and stacks(self, 203985) >= 4 and ger_ok
+    when: known(203959) and target_alive and cp == 5 and stacks(self, 203985) >= 2 and ger_ok
     relevance: normal + 9.65
   # 10: Eviscerate at 5 points with En Garde over 5 s and Slice and Dice over 10 s left (BOUND: 2 s / 7 s)
   - do: cmbt eviscerate

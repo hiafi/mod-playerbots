@@ -28,6 +28,11 @@ conditions:
   heating_up: aura(self, 200044)
   fanned_flames: aura(self, 200118)
   meteor_ready: known(200095) and cooldown(200095) == 0
+  # GS5 C7 (Fire A): Combustion's go signal. A Meteor burning on the target (200096) or a Hot Streak, or the fallback:
+  # ready for 6 s and 6 s into combat (ready_for of a never-cast spell reads huge, so the combat-time clause keeps the
+  # pull from firing at once). It can never be held forever.
+  combust_go: >-
+    aura(target, 200096, own) or hot_streak or (ready_for(11129) >= 6000 and combat_time() > 6000)
   # Fewer than 3 own Living Bombs out ("attackers with aura id": own 44457, 35 yd)
   bomb_cap_open: value("attackers with aura id::44457;1;35") < 3
 
@@ -120,14 +125,16 @@ rows:
       target_alive and (known(11095) or known(12872) or known(12873)) and remaining(target, 22959) < 3000
     relevance: normal + 4.0
   # Amplify Magic lines up with Combustion (both 10 s on a 2 min cooldown): just above it so it goes out first, and
-  # still fires if Combustion went first.
+  # still fires if Combustion went first. Since GS5 C7 it waits for Combustion's go signal too.
   - do: arcane amplify magic
     when: >-
       target_alive and known(1008) and cooldown(1008) == 0 and not aura(target, 1008) and lifetime(target) >= 10
-      and known(11129) and (cooldown(11129) == 0 or aura(self, 11129))
+      and known(11129) and ((cooldown(11129) == 0 and combust_go) or aura(self, 11129))
     relevance: normal + 3.6
+  # GS5 C7 (Fire A): Combustion (+20% Fire damage, crit and crit damage for 10 s) waits for combust_go, so the window
+  # holds the burst instead of the pull's ramp (C5: 1,107 DPS inside against 1,578 outside at 120 s)
   - do: combustion
-    when: target_alive and known(11129) and cooldown(11129) == 0 and lifetime(target) >= 10
+    when: target_alive and known(11129) and cooldown(11129) == 0 and lifetime(target) >= 10 and combust_go
     relevance: normal + 3.5
   # Heating Up is up and Hot Streak is not: Fire Blast always crits, so it completes the streak
   - do: fire crit streak fire blast

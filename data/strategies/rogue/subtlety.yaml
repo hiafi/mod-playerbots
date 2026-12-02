@@ -9,9 +9,9 @@
 # an action name (they would merge into one basket and only the first row would be re-checked).
 #
 # The guide's lists, as relevance bands. Off the global cooldown (checked every update; the engine skips a GCD-blocked
-# row, so these still fire between presses): Shadow Dance high + 6.5 / 6.4 / 6.3 (late in the flight, the pack's, the
-# "otherwise" one), the poison recasts high + 6 / 5.5, Vanish high + 4, Stealth high + 3, Shadowstep high + 2.5, Sprint
-# high + 2, the kicks interrupt + 2 / + 1. Defensive, ahead of the lists: Evasion emergency + 1, Cloak of Shadows
+# row, so these still fire between presses): Shadow Dance high + 6.5 / 6.4 / 6.3 (with Death from Above, the pack's,
+# the "otherwise" one), the poison recasts high + 6 / 5.5, Vanish high + 4, Stealth high + 3, Shadowstep high + 2.5,
+# Sprint high + 2, the kicks interrupt + 2 / + 1. Defensive, ahead of the lists: Evasion emergency + 1, Cloak of Shadows
 # emergency + 2. Then the lists, on the global cooldown, in the normal band: Preparation normal + 9.999 (the utility
 # line, before the lists), the stealthed opener 9.99 / 9.985, Death from Above 9.95 (both lists), the pack list
 # (subtlety-pack.yaml) 9.94 .. 9.9, the "while Shadowed" list 9.9 .. 9.75, the "otherwise" list 9.7 .. 9.4 and the
@@ -33,8 +33,8 @@
 #   value("energy::self target") (absolute energy).
 # - Shadowed = the bot's Shadow Dance aura 51713; stealthed = Stealth 1784 or the Vanish aura 11327; Hidden = either.
 # - Airborne = Death from Above was cast under 1.55 s ago (`ms_since_cast`, stamped by the bot's own casts; the flight
-#   lasts about 1.3 s: rise, slow fall, dive); late in the flight = the dive, 0.9 s or more since the cast. A GCD row
-#   never plays while airborne (the core pacifies the rogue in the air: no attacks, no casts).
+#   lasts about 1.3 s: rise, slow fall, dive). A GCD row never plays while airborne (the core pacifies the rogue in the
+#   air: no attacks, no casts).
 # - Dance soon = Shadow Dance, or Death from Above, has 4 s or less of cooldown (each only when the bot knows it:
 #   `cooldown()` reads 0 for an unknown spell).
 # - Behind = `value("behind::current target")`; dagger = `rogue dagger main hand` (Backstab needs one).
@@ -67,13 +67,12 @@ conditions:
   # The Death from Above flight lasts about 1.3 to 1.45 s from the cast (the dive starts at 0.9 s); the bot cannot read
   # its own flight, so the cast stamp stands in for it (guide Q1: yes)
   airborne: ms_since_cast(204148) < 1550
-  late_flight: ms_since_cast(204148) >= 900 and ms_since_cast(204148) < 1350
-  # Shadow Dance with Death from Above (guide Q1 / rework doc Q6). ACTIVE: Dance late in the flight, so the landing is
-  # Hidden (single target order: Death from Above, then Dance in the air). FALLBACK, if part 2 finds the bot cannot cast
-  # in the air: replace the line below by
-  #   dfa_dance: known(204148) and cooldown(204148) == 0 and cp == 5
-  # (Dance in the same update as Death from Above, about a second of Shadowed lost)
-  dfa_dance: late_flight
+  # Shadow Dance with Death from Above (guide Q1 / rework doc Q6). The FALLBACK is active: Dance in the same update as
+  # Death from Above (it goes first, off the global cooldown), so both hits are Hidden; about a second of Shadowed is
+  # lost. The planned Dance late in the flight (0.9 to 1.35 s after the cast) never fired: in every sim through
+  # gear-scaling GS5 the bot cast no Dance between a Death from Above and its landing, even with Dance ready the whole
+  # flight, and danced 1.8 s after the cast, after the landing (GS5 P1b report)
+  dfa_dance: known(204148) and cooldown(204148) == 0 and cp == 5
   # The GCD rows: a live target, not in the air, and while stealthed only once the opener has had its chance (the
   # stealthed rows come first; the bot gives up on the opener once it may open and 6 s of combat have passed, so a
   # stealthed bot cannot stall)
@@ -94,6 +93,11 @@ conditions:
   tank_held: value("rogue tank holds") and time_since_target_change() >= 5000
   snd_up: aura(self, 5171, own)
   lingering: stacks(self, 204156, own) > 0
+  # GS5 C1: the Rupture refresh is due (the "otherwise" Rupture row's terms, Shadowed or not). Death from Above and the
+  # Dance it pairs with wait one finisher while it holds, so the 5 points go to Rupture (the Shadowed Rupture row or
+  # the "otherwise" one) instead of the extra Death from Above that Cooldown Haste brings
+  rupture_due: >-
+    known("rupture") and single and cp == 5 and long_lived and remaining(target, 1943, own) < 2000
 rows:
   # ---- Setup: the poisons (out of combat too: the non-combat strategy has the same rows) ----
   # One Lethal (Instant below 30, Deadly from 30: PickLethalPoison) and one Non-lethal (Crippling): Subtlety has no
@@ -107,18 +111,21 @@ rows:
     relevance: high + 5.5
 
   # ---- Off the global cooldown (guide: checked every update) ----
-  # O1a: Shadow Dance late in the Death from Above flight (the single target order), not Shadowed
+  # O1a: Shadow Dance with Death from Above (the single target order: Dance, then Death from Above in the next
+  # update), not Shadowed, and only when the Death from Above row may play (`rot`: not airborne, the opener had its
+  # chance). The action name stays "subt dance flight". Not while the Rupture refresh is due (GS5 C1)
   - do: subt dance flight
-    when: dance_ready and dfa_dance and not shadowed and in_combat
+    when: dance_ready and dfa_dance and not shadowed and in_combat and rot and not rupture_due
     relevance: high + 6.5
   # (O1b, the pack's Dance before Death from Above, is in subtlety-pack.yaml)
   # O1c: otherwise: not Shadowed, not stealthed (Ambush from Stealth goes first), not airborne, 3 combo points or fewer
-  # (Premeditation's 2 would be wasted at 4-5), 60 energy, and Death from Above not within 2 s (the Dance waits for it)
-  # or not learned
+  # (Premeditation's 2 would be wasted at 4-5), 40 energy, and Death from Above not within 2 s (the Dance waits for it)
+  # or not learned. Energy gate 60 -> 40 (GS5 C1): at 60 the Dance waited for energy, not its cooldown, so Cooldown
+  # Haste never reached it; 40 plus the Dance's regen still covers an Ambush (45)
   - do: subt dance
     when: >-
       dance_ready and in_combat and target_alive and not shadowed and not stealthed and not airborne
-      and cp <= 3 and en >= 60 and (not known(204148) or cooldown(204148) > 2000 or cp <= 2)
+      and cp <= 3 and en >= 40 and (not known(204148) or cooldown(204148) > 2000 or cp <= 2)
     relevance: high + 6.3
   # O2: Vanish in combat, not Shadowed, Shadow Dance's cooldown over 8 s, 3 combo points or fewer, 45 energy, on a
   # long-lived target; Ambush follows (the stealthed row). Q5: allowed only after the tank has held the target 5 s
@@ -191,11 +198,17 @@ rows:
   # ---- Death from Above (both lists) ----
   # S1 / O1: when ready and combo points are 5; below 5 only when the target will die before 5 are reached
   # (approximate: under 3 s of estimated life on a non-boss, 4 s into the fight). Shadow Dance comes from the off-GCD
-  # rows (late in the flight on a single target, first on a pack)
+  # rows (with Death from Above on a single target, first on a pack). Hold (GS5 P1b, user ruling A): not Shadowed and
+  # Shadow Dance comes within 2.5 s, a 5 point Death from Above waits for it (the rework doc pairs them), so the
+  # landing is Hidden; then the Dance row goes first. The Eviscerate row already waits while Death from Above is
+  # ready, so the points are kept. GS5 C1: not while the Rupture refresh is due (`rupture_due`): Rupture takes those 5
+  # points first and Death from Above the next 5
   - do: subt death from above
     when: >-
       rot and dfa_ready
       and (cp == 5 or (cp >= 1 and not boss(target) and lifetime(target) < 3 and combat_time() >= 4000))
+      and (shadowed or cp < 5 or not known(51713) or cooldown(51713) == 0 or cooldown(51713) > 2500)
+      and not rupture_due
     relevance: normal + 9.95
 
   # ---- Single target, while Shadowed ----

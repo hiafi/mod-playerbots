@@ -32,7 +32,7 @@
 #   value("energy::self target") (absolute energy).
 # - Stealthed = Stealth 1784 or the Vanish aura 11327 on the bot.
 # - Envenom up = the bot's own buff 32645; Slice and Dice up = its own 5171; Kingsbane up = its own debuff 203842 on the
-#   target, its second half = 7 s or less left; Kingsbane soon = known and 4 s or less of cooldown.
+#   target; Kingsbane soon = known and 4 s or less of cooldown.
 # - Long-lived target = a boss, or more than 20 s of estimated life (the guide's fallback needs no health maximum).
 # - The tank has held the target = the target's victim is a tank player other than the bot (`rogue tank holds`) for 5 s
 #   of the bot's own target (time_since_target_change). The guide's "or 2 s after the tank's first hit" is not built.
@@ -51,8 +51,7 @@
 # it, so Sunder is moot); no Ambush in melee range (out of reach only); no Hunger for Blood with neither a Rupture nor a
 # Deadly Poison of this bot on the target (`hfb_ok`); no Enforcer Stance, no Shroud (nothing casts them); no Feint (no
 # row). Deviations (reported): the Envenom / Sinister Strike "stall breakers" at 4 combo points (rows S1 and S2), which
-# keep a bot from idling when nothing else is pressable; Shiv before Kingsbane is known (the guide's Kingsbane-cooldown
-# test reads 0 for an unknown spell).
+# keep a bot from idling when nothing else is pressable; Shiv on cooldown, not held for Kingsbane (GS5 C1).
 strategy: rogue/assassination
 class: rogue
 conditions:
@@ -71,7 +70,6 @@ conditions:
   envenom_up: aura(self, 32645, own)
   snd_up: aura(self, 5171, own)
   ks_up: aura(target, 203842, own)
-  ks_second_half: aura(target, 203842, own) and remaining(target, 203842, own) <= 7000
   ks_soon: known(203822) and cooldown(203822) <= 4000
   blindside: aura(self, 203831)
   rupture_on: aura(target, 1943, own)
@@ -101,13 +99,14 @@ rows:
     relevance: high + 5.5
 
   # ---- Off the global cooldown (guide: checked every update) ----
-  # O1: Hunger for Blood. In Kingsbane's second half with this bot's Rupture up; on a pack once its Deadly Poison is on
+  # O1: Hunger for Blood. With Kingsbane up and this bot's Rupture up (GS5 C1: its 20 s outlasts Kingsbane's 14 s, so it
+  # goes at Kingsbane's start, no longer its second half); on a pack once its Deadly Poison is on
   # three enemies; before level 60 with Rupture and Deadly Poison on a long-lived target; and as the catch-up when
   # Kingsbane's cooldown has over 30 s left (the window was missed)
   - do: assn hunger for blood
     when: >-
       known(51662) and cooldown(51662) == 0 and not aura(self, 51662) and rot and hfb_ok
-      and ((ks_second_half and rupture_on)
+      and ((ks_up and rupture_on)
         or value("attackers with aura id::2818;1;8") >= 3
         or (rupture_on and deadly_on and long_lived and not ks_up and (not known(203822) or cooldown(203822) > 30000)))
     relevance: high + 6
@@ -215,12 +214,12 @@ rows:
   - do: assn envenom
     when: known("envenom") and single and (cp == 5 or (cp == 4 and not envenom_up))
     relevance: normal + 9.6
-  # 6: Shiv at 2 combo points or fewer (4 without Toxic Blade) in Kingsbane's second half or with Kingsbane's cooldown
-  # over 20 s (before Kingsbane is known: whenever it is ready)
+  # 6: Shiv at 2 combo points or fewer (4 without Toxic Blade), on cooldown (GS5 C1: the Kingsbane gate is gone; Toxic
+  # Blade's 10 s window is the Shiv's own, and every second Shiv still lands in Kingsbane's window since Cooldown Haste
+  # divides both cooldowns alike)
   - do: assn shiv
     when: >-
       known(203725) and cooldown(203725) == 0 and single and (cp <= 2 or (cp <= 4 and not toxic_blade))
-      and (not known(203822) or ks_second_half or cooldown(203822) > 20000)
     relevance: normal + 9.5
   # 7: Sinister Strike when the bot has the Blindside buff (it is free) and 3 combo points or fewer
   - do: assn blindside

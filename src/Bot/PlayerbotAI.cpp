@@ -425,8 +425,8 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
                     ServerFacade::instance().SetFacingTo(bot, spellTarget);
                 }
 
-                // Wait for spell cast
-                YieldThread(bot, GetReactDelay());
+                // Wait for spell cast; in combat the next check lands no later than the cast's end (GS5 S6)
+                YieldReactDelay();
                 return;
             }
         }
@@ -478,7 +478,7 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 
     // Update internal AI
     UpdateAIInternal(elapsed, minimal);
-    YieldThread(bot, GetReactDelay());
+    YieldReactDelay();
 }
 
 bool PlayerbotAI::UpdateAIReaction(uint32 elapsed, bool minimal, bool canControlSelf)
@@ -4042,6 +4042,8 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
 
     aiObjectContext->GetValue<LastSpellCast&>("last spell cast")->Get().Set(spellId, target->GetGUID(), time(nullptr));
     spellCastStamps.Stamp(spellId, getMSTime());
+    if (spellInfo->StartRecoveryCategory)
+        gcdProbeSpellId = spellId;
 
     aiObjectContext->GetValue<PositionMap&>("position")->Get()["random"].Reset();
 
@@ -4182,6 +4184,8 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
     // WaitForSpellCast(spell);
     aiObjectContext->GetValue<LastSpellCast&>("last spell cast")->Get().Set(spellId, bot->GetGUID(), time(nullptr));
     spellCastStamps.Stamp(spellId, getMSTime());
+    if (spellInfo->StartRecoveryCategory)
+        gcdProbeSpellId = spellId;
     aiObjectContext->GetValue<PositionMap&>("position")->Get()["random"].Reset();
 
     if (oldSel)
@@ -7055,6 +7059,62 @@ uint32 PlayerbotAI::GetReactDelay()
 
     // In other cases, return 20-200 times the base
     return base * urand(20, 200);
+}
+
+// Custom: GS5 S6 (bot cadence, SCALING-OUTLIERS-PROPOSALS section 1, user ruling A) - in combat the react yield
+// (ReactDelay x5 = 500 ms plus a 0-200 ms per-bot offset) let a hasted GCD end long before the next check, so
+// presses landed on that cadence and never under ~1.2 s. Only lowered in combat, never below the floor below.
+static constexpr uint32 COMBAT_READY_MIN_CHECK_DELAY_MS = 50;
+
+uint32 PlayerbotAI::GetCombatReadyDelay()
+{
+    if (!bot->IsInCombat())
+        return 0;
+
+    uint32 ready = 0;
+    // Every player GCD spell shares StartRecoveryCategory 133, so the last one cast also probes a GCD started by a
+    // cast from another path (an item, a scripted action)
+    if (gcdProbeSpellId)
+    {
+        SpellInfo const* probe = sSpellMgr->GetSpellInfo(gcdProbeSpellId);
+        GlobalCooldownMgr& gcdMgr = bot->GetGlobalCooldownMgr();
+        if (probe && gcdMgr.HasGlobalCooldown(probe))
+        {
+            // GetGlobalCooldown counts from the live getMSTime(), HasGlobalCooldown (what the cast checks) from the
+            // tick's game time; add the gap so the check never lands while the cast would still see the GCD
+            uint32 const lag = getMSTimeDiff(static_cast<uint32>(GameTime::GetGameTimeMS().count()), getMSTime());
+            ready = std::max(gcdMgr.GetGlobalCooldown(probe) + lag, 1u);
+        }
+    }
+
+    if (Spell* cast = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL))
+    {
+        if (cast->getState() == SPELL_STATE_PREPARING && cast->GetCastTimeRemaining() > 0)
+            ready = std::max(ready, static_cast<uint32>(cast->GetCastTimeRemaining()));
+    }
+
+    if (Spell* channel = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+    {
+        if (channel->getState() == SPELL_STATE_CASTING && channel->GetCastTimeRemaining() > 0)
+            ready = std::max(ready, static_cast<uint32>(channel->GetCastTimeRemaining()));
+    }
+
+    return ready;
+}
+
+void PlayerbotAI::YieldReactDelay()
+{
+    uint32 const before = nextAICheckDelay;
+    YieldThread(bot, GetReactDelay());
+
+    // An action's own longer wait (movement, loot, a scripted delay) stands
+    if (nextAICheckDelay == before)
+        return;
+
+    // The GCD, cast or channel ends before the react cadence would check again: check when it ends instead
+    uint32 const ready = GetCombatReadyDelay();
+    if (ready && ready < nextAICheckDelay)
+        nextAICheckDelay = std::max({ready, COMBAT_READY_MIN_CHECK_DELAY_MS, before});
 }
 
 void PlayerbotAI::PetFollow()

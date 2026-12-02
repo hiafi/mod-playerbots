@@ -70,6 +70,8 @@ conditions:
     value("cat aoe enabled") and known(200474) and cooldown(200474) == 0 and alive(target) and cp < 5
     and enemies_near_target(8) >= 3 and value("unsafe aoe units::8") == 0 and not mangle_due and not rake_due
   berserking: aura(self, 50334)
+  # Berserk Afterglow 200476 (GS5 C1): +100% energy regeneration for 15 s after Berserk ends
+  afterglow: aura(self, 200476)
   # the target's own bleed (Rip or Primal Wrath, one bleed per druid) is missing or under 2 s
   rip_due: remaining(target, "1079,200472", own) < 2000
   # Primal Wrath in a pack (AoE round 3; follow-up 2 refresh window): the pack gate below, 5 combo points, the
@@ -153,9 +155,13 @@ rows:
       and aura(target, 1822, own)
     relevance: normal + 9.8
 
-  # G2: Tiger's Fury under 40 energy, never inside Berserk (DR28)
+  # G2: Tiger's Fury under 40 energy, never inside Berserk (DR28), and inside its Afterglow only in the last 5 s (GS5 C1
+  # held it for the whole Afterglow so the two windows would not stack past the GCD cap; C2 showed that wait cost one
+  # Tiger's Fury per 120 s and two per 300 s, and since GS5 C3 the surplus goes into Ferocious Bite at 2% per point)
   - do: cat tigers fury
-    when: known(5217) and cooldown(5217) == 0 and alive(target) and energy < 40 and not berserking
+    when: >-
+      known(5217) and cooldown(5217) == 0 and alive(target) and energy < 40 and not berserking
+      and (not afterglow or remaining(self, 200476) < 5000)
     relevance: normal + 9.7
 
   # 1: the Mangle debuff, while no combo-point cap is in the way

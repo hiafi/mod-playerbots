@@ -22,7 +22,7 @@
 # Eyes 203959 (by id), Blade Rush 203980 (by id), Grappling Hook 203963 (C++ action, ground cast), Blade Flurry 13877
 # (also its self buff), Adrenaline Rush 13750 (also its self buff; Celerity's copy 203996), Killing Spree 51690, Kick
 # 1766, Evasion 5277, Sprint 2983, Cloak of Shadows 31224, Ambush 8676, Stealth 1784, Vanish aura 11327, Fan of Knives
-# 51723 (pack list). Auras on the bot: Opportunity 203983 (stacks, 3), Primed Powder 203985 (stacks, 5), Hair Trigger
+# 51723 (pack list). Auras on the bot: Opportunity 203983 (stacks, 3), Primed Powder 203985 (stacks, 3), Hair Trigger
 # 203987, Blade Rush's buff 203990 ("Rush empowered"), Anticipation 203997 (stacks, 2). Talent ranks (known() reads the
 # talent): Restless Blades 203965 (it brings Anticipation).
 #
@@ -54,7 +54,7 @@
 #   down, so at most 6 s; at 0 (ready now) or above 6 s the row fires.
 # - Killing Spree waits only while Adrenaline Rush is neither up nor more than 20 s from ready: so at most 20 s, and
 # only   because Adrenaline Rush (pressed at once when Killing Spree is ready) is itself on a cooldown that runs down.
-# - Between the Eyes never waits for Powder: the loaded rows fire at Powder 5 (or 4 with Rush empowered), the ranged row
+# - Between the Eyes never waits for Powder: the loaded rows fire at Powder 3 (or 2 with Rush empowered), the ranged row
 #   when out of reach or moving, and Eviscerate fires at 5 points otherwise: a 5 point bot always has a press.
 # Deviations (reported): the dying Eviscerate row; `room` on the builders; the Stealth-before-pull row; the 2-enemy
 # Blade Flurry checks only the target's life (the guide: both enemies).
@@ -181,10 +181,10 @@ rows:
       known(203980) and cooldown(203980) == 0 and single and in_range(target, 20)
       and (in_range(target, 5) or value("rogue may open"))
     relevance: normal + 9.8
-  # 4: Between the Eyes at 5 points with Powder 5, or Powder 4 and Rush empowered
+  # 4: Between the Eyes at 5 points with Powder 3, or Powder 2 and Rush empowered (GS5 S8: Powder caps at 3)
   - do: cmbt bte loaded
     when: >-
-      known(203959) and single and cp == 5 and (stacks(self, 203985) >= 5 or (stacks(self, 203985) >= 4 and rush_emp))
+      known(203959) and single and cp == 5 and (stacks(self, 203985) >= 3 or (stacks(self, 203985) >= 2 and rush_emp))
     relevance: normal + 9.75
   # 5: Between the Eyes at 5 points when the target is out of reach or the bot is moving (no Eviscerate from there)
   - do: cmbt bte ranged
