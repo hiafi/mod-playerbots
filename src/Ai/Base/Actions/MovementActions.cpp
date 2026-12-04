@@ -10,6 +10,7 @@
 #include "FleeManager.h"
 #include "GameObject.h"
 #include "IsBehindValue.h"
+#include "LandingMechanics.h"
 #include "LastMovementValue.h"
 #include "LootObjectStack.h"
 #include "Map.h"
@@ -2720,6 +2721,10 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
     if (target->GetVictim() == bot)
         return false;
 
+    // A boss with open air at its back (core marker): melee stay in front of it.
+    if (LandingMechanics::LandsInFront(target))
+        return false;
+
     if (!bot->IsWithinMeleeRange(target) || target->isMoving())
         return false;
 
@@ -2737,7 +2742,7 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
 
     // First the usual rear flank points (+-108 degrees from the facing), then points just behind the sides
     // (+-96 degrees) for a target with a wall or a drop at its back. Only points on the navmesh that the bot can walk
-    // to count. A later marker for "no flanking here" could be read in this loop.
+    // to count.
     float const flankAngles[2] = {M_PI * 3 / 5, M_PI_2 + 0.1f};
     std::vector<Position> availablePos;
     for (float flankAngle : flankAngles)

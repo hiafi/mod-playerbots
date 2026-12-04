@@ -10,6 +10,7 @@
 #include "GenericBuffUtils.h"
 #include "IsBehindValue.h"
 #include "ItemVisitors.h"
+#include "LandingMechanics.h"
 #include "LastSpellCastValue.h"
 #include "LeapTrinketUtils.h"
 #include "ObjectGuid.h"
@@ -522,6 +523,10 @@ bool IsNotBehindTargetTrigger::IsActive()
 
     Unit* target = AI_VALUE(Unit*, "current target");
     if (!target || AI_VALUE2(bool, "behind", "current target"))
+        return false;
+
+    // A boss with open air at its back (core marker): melee stay in front of it, no "set behind" and no give-up wait.
+    if (LandingMechanics::LandsInFront(target))
         return false;
 
     // "set behind" found no navmesh point behind or beside this target (its back is a wall or a drop): stay quiet for
