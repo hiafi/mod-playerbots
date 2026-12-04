@@ -9,6 +9,7 @@
 #include "Event.h"
 #include "FleeManager.h"
 #include "GameObject.h"
+#include "IsBehindValue.h"
 #include "LastMovementValue.h"
 #include "LootObjectStack.h"
 #include "Map.h"
@@ -2691,6 +2692,25 @@ bool SetFacingTargetAction::isPossible()
     return true;
 }
 
+namespace
+{
+// True when (x, y, z) sits on the navmesh and the bot can walk there: a normal path that ends on the point itself and
+// is not a long detour. Points on an unmeshed strip, over a drop or behind a wall fail.
+bool IsMeshReachablePoint(Player* bot, float x, float y, float z)
+{
+    PathGenerator path(bot);
+    path.CalculatePath(x, y, z, false);
+    if (path.GetPathType() != PATHFIND_NORMAL || path.GetPath().empty())
+        return false;
+
+    G3D::Vector3 const& end = path.GetPath().back();
+    if (std::hypot(end.x - x, end.y - y) > 1.0f || std::fabs(end.z - z) > 3.0f)
+        return false;
+
+    return path.getPathLength() <= std::max(15.0f, bot->GetExactDist(x, y, z) * 3.0f);
+}
+}  // namespace
+
 bool SetBehindTargetAction::Execute(Event /*event*/)
 {
     Unit* target = AI_VALUE(Unit*, "current target");
@@ -2712,40 +2732,46 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
     if (fabs(deltaAngle) > tolerable)
         return false;
 
-    float goodAngle1 = Position::NormalizeOrientation(target->GetOrientation() + M_PI * 3 / 5);
-    float goodAngle2 = Position::NormalizeOrientation(target->GetOrientation() - M_PI * 3 / 5);
-
     float dist = std::max(bot->GetExactDist(target), bot->GetMeleeRange(target) / 2) - bot->GetCombatReach() -
                  target->GetCombatReach();
+
+    // First the usual rear flank points (+-108 degrees from the facing), then points just behind the sides
+    // (+-96 degrees) for a target with a wall or a drop at its back. Only points on the navmesh that the bot can walk
+    // to count. A later marker for "no flanking here" could be read in this loop.
+    float const flankAngles[2] = {M_PI * 3 / 5, M_PI_2 + 0.1f};
     std::vector<Position> availablePos;
-    float x, y, z;
-    target->GetNearPoint(bot, x, y, z, 0.0f, dist, goodAngle1);
-    if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                       bot->GetPositionZ(), x, y, z))
+    for (float flankAngle : flankAngles)
     {
-        /// @todo: movement control now is a mess, prepare to rewrite
-        std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
-        Position pos(x, y, z);
-        float angle = bot->GetAngle(&pos);
-        if (CheckLastFlee(angle, infoList))
+        for (float sign : {1.0f, -1.0f})
         {
-            availablePos.push_back(Position(x, y, z));
+            float angle = Position::NormalizeOrientation(target->GetOrientation() + sign * flankAngle);
+            float x, y, z;
+            target->GetNearPoint(bot, x, y, z, 0.0f, dist, angle);
+            if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
+                                                                bot->GetPositionZ(), x, y, z))
+                continue;
+
+            /// @todo: movement control now is a mess, prepare to rewrite
+            std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
+            Position pos(x, y, z);
+            if (!CheckLastFlee(bot->GetAngle(&pos), infoList))
+                continue;
+
+            if (IsMeshReachablePoint(bot, x, y, z))
+                availablePos.push_back(pos);
         }
+
+        if (!availablePos.empty())
+            break;
     }
-    target->GetNearPoint(bot, x, y, z, 0.0f, dist, goodAngle2);
-    if (bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(), bot->GetPositionY(),
-                                                       bot->GetPositionZ(), x, y, z))
-    {
-        std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
-        Position pos(x, y, z);
-        float angle = bot->GetAngle(&pos);
-        if (CheckLastFlee(angle, infoList))
-        {
-            availablePos.push_back(Position(x, y, z));
-        }
-    }
+
     if (availablePos.empty())
+    {
+        // Nowhere valid behind or beside it: stay put and let the trigger rest for this target.
+        AI_VALUE(SetBehindGiveUp&, "set behind give up") = {target->GetGUID(), getMSTime()};
         return false;
+    }
+
     Position nearest = GetNearestPosition(availablePos);
     return MoveTo(bot->GetMapId(), nearest.GetPositionX(), nearest.GetPositionY(), nearest.GetPositionZ(), false, false,
                   false, true, MovementPriority::MOVEMENT_COMBAT);

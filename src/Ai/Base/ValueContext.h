@@ -230,6 +230,7 @@ public:
         creators["aura from other caster"] = &ValueContext::aura_from_other_caster;
         creators["swimming"] = &ValueContext::swimming;
         creators["behind"] = &ValueContext::behind;
+        creators["set behind give up"] = &ValueContext::set_behind_give_up;
         creators["facing"] = &ValueContext::facing;
 
         creators["item count"] = &ValueContext::item_count;
@@ -430,6 +431,7 @@ private:
     static UntypedValue* inventory_item(PlayerbotAI* botAI) { return new InventoryItemValue(botAI); }
     static UntypedValue* item_count(PlayerbotAI* botAI) { return new ItemCountValue(botAI); }
     static UntypedValue* behind(PlayerbotAI* botAI) { return new IsBehindValue(botAI); }
+    static UntypedValue* set_behind_give_up(PlayerbotAI* botAI) { return new SetBehindGiveUpValue(botAI); }
     static UntypedValue* facing(PlayerbotAI* botAI) { return new IsFacingValue(botAI); }
     static UntypedValue* moving(PlayerbotAI* botAI) { return new IsMovingValue(botAI); }
     static UntypedValue* enemies_within(PlayerbotAI* botAI) { return new EnemiesWithinValue(botAI); }
