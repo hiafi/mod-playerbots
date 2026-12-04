@@ -24,7 +24,7 @@ public:
 };
 
 // The target and the time (getMSTime) at which "set behind" found no point on the navmesh behind or beside it. While
-// the entry is fresh, "is not behind target" stays quiet for that target so the bot does not retry every tick.
+// the entry is fresh, "set behind" is not useful for that target, so the bot does not retry every tick.
 constexpr uint32 SET_BEHIND_GIVE_UP_MS = 10000;
 using SetBehindGiveUp = std::pair<ObjectGuid, uint32>;
 

@@ -8,9 +8,7 @@
 #include "Corpse.h"
 #include "CreatureAI.h"
 #include "GenericBuffUtils.h"
-#include "IsBehindValue.h"
 #include "ItemVisitors.h"
-#include "LandingMechanics.h"
 #include "LastSpellCastValue.h"
 #include "LeapTrinketUtils.h"
 #include "ObjectGuid.h"
@@ -522,20 +520,7 @@ bool IsNotBehindTargetTrigger::IsActive()
         return false;
 
     Unit* target = AI_VALUE(Unit*, "current target");
-    if (!target || AI_VALUE2(bool, "behind", "current target"))
-        return false;
-
-    // A boss with open air at its back (core marker): melee stay in front of it, no "set behind" and no give-up wait.
-    if (LandingMechanics::LandsInFront(target))
-        return false;
-
-    // "set behind" found no navmesh point behind or beside this target (its back is a wall or a drop): stay quiet for
-    // a while instead of re-firing every tick. The boss may turn, so the entry expires.
-    auto const& giveUp = AI_VALUE(SetBehindGiveUp&, "set behind give up");
-    if (giveUp.first == target->GetGUID() && getMSTimeDiff(giveUp.second, getMSTime()) < SET_BEHIND_GIVE_UP_MS)
-        return false;
-
-    return true;
+    return target && !AI_VALUE2(bool, "behind", "current target");
 }
 
 bool IsNotFacingTargetTrigger::IsActive()

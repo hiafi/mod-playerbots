@@ -2712,6 +2712,26 @@ bool IsMeshReachablePoint(Player* bot, float x, float y, float z)
 }
 }  // namespace
 
+bool SetBehindTargetAction::isUseful()
+{
+    if (!CombatFormationMoveAction::isUseful())
+        return false;
+
+    // Gate only "set behind", not the shared "is not behind target" trigger (the rogue opener uses it too).
+    Unit* target = AI_VALUE(Unit*, "current target");
+    if (!target)
+        return false;
+
+    // A boss with open air at its back (core marker): melee stay in front of it.
+    if (LandingMechanics::LandsInFront(target))
+        return false;
+
+    // No navmesh point behind or beside this target was found a moment ago (its back is a wall or a drop): do not
+    // retry every tick. The boss may turn, so the entry expires.
+    auto const& giveUp = AI_VALUE(SetBehindGiveUp&, "set behind give up");
+    return !(giveUp.first == target->GetGUID() && getMSTimeDiff(giveUp.second, getMSTime()) < SET_BEHIND_GIVE_UP_MS);
+}
+
 bool SetBehindTargetAction::Execute(Event /*event*/)
 {
     Unit* target = AI_VALUE(Unit*, "current target");
@@ -2719,10 +2739,6 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
         return false;
 
     if (target->GetVictim() == bot)
-        return false;
-
-    // A boss with open air at its back (core marker): melee stay in front of it.
-    if (LandingMechanics::LandsInFront(target))
         return false;
 
     if (!bot->IsWithinMeleeRange(target) || target->isMoving())
@@ -2745,6 +2761,7 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
     // to count.
     float const flankAngles[2] = {M_PI * 3 / 5, M_PI_2 + 0.1f};
     std::vector<Position> availablePos;
+    bool fleeBlocked = false;
     for (float flankAngle : flankAngles)
     {
         for (float sign : {1.0f, -1.0f})
@@ -2756,14 +2773,19 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
                                                                 bot->GetPositionZ(), x, y, z))
                 continue;
 
+            if (!IsMeshReachablePoint(bot, x, y, z))
+                continue;
+
             /// @todo: movement control now is a mess, prepare to rewrite
             std::list<FleeInfo>& infoList = AI_VALUE(std::list<FleeInfo>&, "recently flee info");
             Position pos(x, y, z);
             if (!CheckLastFlee(bot->GetAngle(&pos), infoList))
+            {
+                fleeBlocked = true;
                 continue;
+            }
 
-            if (IsMeshReachablePoint(bot, x, y, z))
-                availablePos.push_back(pos);
+            availablePos.push_back(pos);
         }
 
         if (!availablePos.empty())
@@ -2772,8 +2794,10 @@ bool SetBehindTargetAction::Execute(Event /*event*/)
 
     if (availablePos.empty())
     {
-        // Nowhere valid behind or beside it: stay put and let the trigger rest for this target.
-        AI_VALUE(SetBehindGiveUp&, "set behind give up") = {target->GetGUID(), getMSTime()};
+        // Nowhere valid behind or beside it: stay put and rest "set behind" for this target. A point that was only
+        // dropped by the recent-flee check is a short wait, not a missing point, so that records nothing.
+        if (!fleeBlocked)
+            AI_VALUE(SetBehindGiveUp&, "set behind give up") = {target->GetGUID(), getMSTime()};
         return false;
     }
 
