@@ -43,5 +43,12 @@ float HakkarKeepPoisonousBloodMultiplier::GetValueInEncounter(Action* action)
     }
 
     Unit* target = action->GetTarget();
-    return target && target->HasAura(static_cast<uint32>(ZulGurubSpells::SPELL_POISONOUS_BLOOD)) ? 0.0f : 1.0f;
+    if (!target)
+        return 1.0f;
+
+    // Custom: the stock Poisonous Blood and the rework's copy (Df-28).
+    for (ZulGurubSpells const poison : POISONOUS_BLOOD_SPELLS)
+        if (target->HasAura(static_cast<uint32>(poison)))
+            return 0.0f;
+    return 1.0f;
 }
