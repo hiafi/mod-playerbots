@@ -244,6 +244,7 @@ class SetBehindTargetAction : public CombatFormationMoveAction
 public:
     SetBehindTargetAction(PlayerbotAI* botAI) : CombatFormationMoveAction(botAI, "set behind") {}
 
+    bool isUseful() override;
     bool Execute(Event event) override;
 };
 
