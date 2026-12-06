@@ -17,7 +17,14 @@ enum class ZulGurubSpells : uint32
 {
     // Hakkar
     SPELL_POISONOUS_BLOOD = 24321,
+    // Custom: the Zul'Gurub rework's Poisonous Blood (mod-dungeon-bosses ZgHakkar::kPoisonousBloodCopy, Df-28). A
+    // pool's poison that Blood Siphon reads like the stock one.
+    SPELL_POISONOUS_BLOOD_REWORK = 216195,
 };
+
+// Custom: every Poisonous Blood the bots keep on during Hakkar (the stock spell and the rework's copy).
+inline constexpr ZulGurubSpells POISONOUS_BLOOD_SPELLS[] = {ZulGurubSpells::SPELL_POISONOUS_BLOOD,
+                                                            ZulGurubSpells::SPELL_POISONOUS_BLOOD_REWORK};
 }  // namespace ZulGurubHelpers
 
 #endif
