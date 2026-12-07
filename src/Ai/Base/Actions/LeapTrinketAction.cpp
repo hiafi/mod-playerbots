@@ -16,6 +16,7 @@
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
 #include "Spell.h"
+#include "SpellHistory.h"
 #include "Timer.h"
 #include "WorldPacket.h"
 
@@ -80,5 +81,5 @@ bool LeapTrinketAction::Execute(Event /*event*/)
     bot->GetSession()->HandleUseItemOpcode(packet);
 
     // A refused use starts no cooldown
-    return bot->HasSpellCooldown(trinket.spellId);
+    return bot->GetSpellHistory()->HasCooldown(trinket.spellId);
 }

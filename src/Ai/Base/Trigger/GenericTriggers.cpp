@@ -18,6 +18,7 @@
 #include "Playerbots.h"
 #include "PositionValue.h"
 #include "SharedDefines.h"
+#include "SpellHistory.h"
 #include "TargetValue.h"
 #include "TemporarySummon.h"
 #include "ThreatManager.h"
@@ -340,7 +341,7 @@ bool LeapTrinketTrigger::IsActive()
         return false;
 
     ai::leap_trinket::Trinket const trinket = ai::leap_trinket::Find(bot);
-    return trinket.item && !bot->HasSpellCooldown(trinket.spellId) && ai::leap_trinket::IsAgilityMeleeDps(bot);
+    return trinket.item && !bot->GetSpellHistory()->HasCooldown(trinket.spellId) && ai::leap_trinket::IsAgilityMeleeDps(bot);
 }
 
 bool HealerShouldAttackTrigger::IsActive()

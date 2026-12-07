@@ -7,6 +7,7 @@
 #include "ScholoActions.h"
 #include "Playerbots.h"
 #include "ScholoShared.h"
+#include "SpellHistory.h"
 
 using namespace ScholoShared;
 
@@ -21,7 +22,7 @@ bool ScholoWrenchFreeAction::isPossible()
 {
     // The bench is the target: a null target fails IsValidUnit, and the base as target skips the facing code.
     Creature* bench = GetSeatedWorkBench(bot);
-    return bench && !bench->HasSpellCooldown(SPELL_WRENCH_FREE) && botAI->CanCastVehicleSpell(SPELL_WRENCH_FREE, bench);
+    return bench && !bench->GetSpellHistory()->HasCooldown(SPELL_WRENCH_FREE) && botAI->CanCastVehicleSpell(SPELL_WRENCH_FREE, bench);
 }
 
 bool ScholoWrenchFreeAction::Execute(Event /*event*/)

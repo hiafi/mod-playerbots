@@ -11,6 +11,7 @@
 #include "Playerbots.h"
 #include "RowCheckedAction.h"
 #include "ServerFacade.h"
+#include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include <functional>
@@ -128,7 +129,7 @@ bool DkControlLostCastAction::isPossible()
     uint32 const spellId = SpellId();
     SpellInfo const* spellInfo = spellId ? sSpellMgr->GetSpellInfo(spellId) : nullptr;
     if (!spellInfo || (botAI->IsInVehicle() && !botAI->IsInVehicle(false, false, true)) ||
-        bot->HasSpellCooldown(spellId))
+        bot->GetSpellHistory()->HasCooldown(spellId))
         return false;
 
     // The core's own check: the cost, the aura-state and mechanic rules, and the usable-while-feared attributes

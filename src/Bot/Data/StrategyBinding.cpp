@@ -7,11 +7,13 @@
 #include "StrategyBinding.h"
 #include "AiObjectContext.h"
 #include "AuraIdUtils.h"
+#include "GameTime.h"
 #include "HealthUtils.h"
 #include "ObjectGuid.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Spell.h"
+#include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellReadyUtils.h"
 #include "TargetTypeUtils.h"
@@ -21,6 +23,7 @@
 #include "Value.h"
 #include <algorithm>
 #include <limits>
+#include <optional>
 
 namespace ai::data
 {
@@ -35,23 +38,25 @@ enum class ValueKind : uint8
     Bool
 };
 
-// ms the spell has been off cooldown, read from the bot's own cooldown entry (no history kept here). The core leaves an
-// expired entry in the map until the next save purge, so `now - end` is exact for a recently expired cooldown, and the
-// cuts and haste corrections that move `end` keep it right. Same comparison as Player::GetSpellCooldownDelay, so an
-// entry that is still running reads 0. A known spell with no entry (never cast, the entry cleared or cut to zero, or
-// purged by a save) has been ready for an unknown time: infinity, which passes "ready for at least N" and never
-// "ready for less than N"
-double ReadyForMs(Player const* bot, uint32 spellId, uint32 nowMs)
+// ms the spell has been off cooldown, from the end of the bot's own SpellHistory entry. SpellHistory erases an expired
+// entry on the bot's next update, so the end seen while the cooldown ran is kept per bot (ai::spell::CooldownEnds):
+// `now - end` once it expired, and the cuts and haste corrections that move `end` keep it right while it runs. A
+// running entry reads 0 (own cooldown only, as before the SpellHistory port). A cooldown a cut or reset ended early
+// reads as ready from when the entry was found gone. A known spell whose end was never seen (not cast since login, or
+// evicted) has been ready for an unknown time: infinity, which passes "ready for at least N" and never "ready for less
+// than N"
+double ReadyForMs(PlayerbotAI* botAI, Player const* bot, uint32 spellId)
 {
     if (!bot->HasSpell(spellId))
         return 0.0;
 
-    SpellCooldowns const& cooldowns = bot->GetSpellCooldownMap();
-    SpellCooldowns::const_iterator const itr = cooldowns.find(spellId);
-    if (itr == cooldowns.end())
-        return std::numeric_limits<double>::infinity();
+    SpellHistory::CooldownStorageType const& cooldowns = bot->GetSpellHistory()->GetSpellCooldowns();
+    SpellHistory::CooldownStorageType::const_iterator const itr = cooldowns.find(spellId);
+    std::optional<SpellHistory::Clock::time_point> liveEnd;
+    if (itr != cooldowns.end())
+        liveEnd = itr->second.CooldownEnd;
 
-    return itr->second.end > nowMs ? 0.0 : double(nowMs - itr->second.end);
+    return botAI->GetCooldownEnds().ReadyForMs(spellId, liveEnd, GameTime::GetSystemTime());
 }
 }  // namespace
 
@@ -430,7 +435,7 @@ double BoundCondition::EvalCall(Node const& node) const
         case ExprFn::ReadyFor:
         {
             uint32 const spellId = call.spellName.empty() ? call.spellId : node.spellId->Get();
-            return spellId ? ReadyForMs(_bot, spellId, getMSTime()) : 0.0;
+            return spellId ? ReadyForMs(_botAI, _bot, spellId) : 0.0;
         }
         case ExprFn::MsSinceCast:
         {

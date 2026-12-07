@@ -7134,14 +7134,11 @@ uint32 PlayerbotAI::GetCombatReadyDelay()
     if (gcdProbeSpellId)
     {
         SpellInfo const* probe = sSpellMgr->GetSpellInfo(gcdProbeSpellId);
-        GlobalCooldownMgr& gcdMgr = bot->GetGlobalCooldownMgr();
-        if (probe && gcdMgr.HasGlobalCooldown(probe))
-        {
-            // GetGlobalCooldown counts from the live getMSTime(), HasGlobalCooldown (what the cast checks) from the
-            // tick's game time; add the gap so the check never lands while the cast would still see the GCD
-            uint32 const lag = getMSTimeDiff(static_cast<uint32>(GameTime::GetGameTimeMS().count()), getMSTime());
-            ready = std::max(gcdMgr.GetGlobalCooldown(probe) + lag, 1u);
-        }
+        SpellHistory const* history = bot->GetSpellHistory();
+        // GetRemainingGlobalCooldown counts from the tick's GameTime::GetSystemTime(), the clock HasGlobalCooldown
+        // (what the cast checks) reads too, so no live-clock gap is added (the old GlobalCooldownMgr needed one)
+        if (probe && history->HasGlobalCooldown(probe))
+            ready = std::max(history->GetRemainingGlobalCooldown(probe), 1u);
     }
 
     if (Spell* cast = bot->GetCurrentSpell(CURRENT_GENERIC_SPELL))

@@ -6,18 +6,19 @@
 
 #include "SpellReadyUtils.h"
 #include "Player.h"
+#include "SpellHistory.h"
 
 namespace ai::spell
 {
 
 uint32 CooldownRemainingMs(Player* player, uint32 spellId)
 {
-    return player ? player->GetSpellCooldownDelay(spellId) : 0;
+    return player ? player->GetSpellHistory()->GetRemainingCooldown(spellId) : 0;
 }
 
 bool IsReady(Player* player, uint32 spellId)
 {
-    return player && player->HasSpell(spellId) && !player->HasSpellCooldown(spellId);
+    return player && player->HasSpell(spellId) && !player->GetSpellHistory()->HasCooldown(spellId);
 }
 
 }  // namespace ai::spell

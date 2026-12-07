@@ -9,7 +9,9 @@
 
 #include "Common.h"
 #include <array>
+#include <chrono>
 #include <limits>
+#include <optional>
 
 namespace ai::spell
 {
@@ -36,6 +38,33 @@ private:
     {
         uint32 SpellId = 0;  // 0: unused
         uint32 StampMs = 0;
+    };
+
+    std::array<Slot, CAPACITY> _slots;
+};
+
+// The end of each spell's own cooldown as last seen, for ready_for(). SpellHistory erases an expired entry on the
+// owner's next update, so how long a spell has been ready is only known from an end seen while its cooldown ran. A
+// fixed table like SpellCastStamps: a new spell replaces the slot with the earliest end. Written and read on the bot's
+// map thread.
+class CooldownEnds
+{
+public:
+    using TimePoint = std::chrono::system_clock::time_point;  // SpellHistory::Clock
+    static constexpr uint8 CAPACITY = 16;
+    static constexpr double NEVER = std::numeric_limits<double>::infinity();
+
+    // Ms the spell has been off its own cooldown at `now` (GameTime::GetSystemTime, SpellHistory's clock).
+    // `liveEnd` is the end of the spell's own SpellHistory entry, nullopt when it has none. With an entry: 0 while it
+    // runs, else ms since its end; the end is remembered. Without one: ms since the remembered end; an end still ahead
+    // (a cut or reset ended the cooldown early) is moved to `now`; NEVER when no end was seen (never cast, or evicted).
+    double ReadyForMs(uint32 spellId, std::optional<TimePoint> liveEnd, TimePoint now);
+
+private:
+    struct Slot
+    {
+        uint32 SpellId = 0;  // 0: unused
+        TimePoint End{};
     };
 
     std::array<Slot, CAPACITY> _slots;

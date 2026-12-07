@@ -15,6 +15,7 @@
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "SharedDefines.h"
+#include "SpellHistory.h"
 #include "TargetValue.h"
 
 bool KillCommandTrigger::IsActive()
@@ -24,7 +25,7 @@ bool KillCommandTrigger::IsActive()
 
     // The rework's strike: a known spell off cooldown, a live attackable target and a pet that can act. All O(1).
     if (!bot->HasSpell(ai::hunter_rework::SPELL_KILL_COMMAND) ||
-        bot->HasSpellCooldown(ai::hunter_rework::SPELL_KILL_COMMAND))
+        bot->GetSpellHistory()->HasCooldown(ai::hunter_rework::SPELL_KILL_COMMAND))
         return false;
 
     Unit* target = AI_VALUE(Unit*, "current target");
