@@ -193,6 +193,16 @@ bool CastSpellAction::Execute(Event /*event*/)
     return botAI->CastSpell(spell, GetTarget());
 }
 
+bool CastKnockbackSpellAction::IsBlocked(Player* bot, uint32 noKnockbackGlyph)
+{
+    return bot->GetMap()->IsDungeon() && !bot->HasAura(noKnockbackGlyph);
+}
+
+bool CastKnockbackSpellAction::isUseful()
+{
+    return !IsBlocked(bot, _noKnockbackGlyph) && CastSpellAction::isUseful();
+}
+
 bool CastSpellAction::isUseful()
 {
     if (botAI->IsInVehicle() && !botAI->IsInVehicle(false, false, true))
@@ -399,7 +409,8 @@ CastCureSpellAction::CastCureSpellAction(
 
 Value<Unit*>* CurePartyMemberAction::GetTargetValue()
 {
-    return context->GetValue<Unit*>("party member to dispel", dispelType);
+    std::string const qualifier = std::to_string(dispelType) + " " + spell;
+    return context->GetValue<Unit*>("party member to dispel", qualifier);
 }
 
 Value<Unit*>* BuffOnPartyAction::GetTargetValue()
@@ -667,7 +678,7 @@ bool UseTrinketAction::UseTrinket(Item* item)
     bot->GetSession()->HandleUseItemOpcode(packet);
 
     uint32 const now = getMSTime();
-    uint32 const cooldownDelay = bot->GetSpellCooldownDelay(spellId);
+    uint32 const cooldownDelay = bot->GetSpellHistory()->GetRemainingCooldown(spellId);
     if (cooldownDelay > 0)
     {
         if (itemSpellCooldown > 0)

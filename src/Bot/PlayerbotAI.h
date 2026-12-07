@@ -24,6 +24,7 @@
 #include "PlayerbotTextMgr.h"
 #include "SpellAuras.h"
 #include "SpellCastStamps.h"
+#include "SpellHistory.h"
 #include "Util.h"
 #include "WorldPacket.h"
 #include <stack>
@@ -520,6 +521,7 @@ public:
     static bool NeedsAmmo(Player const* bot);
     Item* FindBandage() const;
     Item* FindOpenableItem() const;
+    Item* FindOpenJunkItem() const;
     Item* FindLockedItem() const;
     Item* FindConsumable(uint32 itemId) const;
     Item* FindStoneFor(Item* weapon) const;
