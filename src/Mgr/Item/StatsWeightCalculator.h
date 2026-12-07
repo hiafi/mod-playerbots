@@ -67,6 +67,7 @@ public:
     void ApplyWeightFinetune(Player* player);
     void ApplySimWeights(Player* player);
     ai::stat_weights::SimBuild GetSimBuild(Player* player) const;
+    void ApplyRacialWeaponBonus(ItemTemplate const* proto);
 
 private:
     Player* player_;

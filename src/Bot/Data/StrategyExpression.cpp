@@ -60,10 +60,11 @@ struct FunctionSpec
 // last_crit(ids)              value "last own spell crit::<ids>"; UINT32_MAX when the last result was not a crit.
 // cooldown(spell)             ai::spell::CooldownRemainingMs of the id (a name: the id the value "spell id::<name>"
 //                             resolves). ms, 0 when ready, unknown or unresolved.
-// ready_for(spell)            ms the spell has been off cooldown (getMSTime clock minus the end of its expired
-//                             Player cooldown entry). 0 while on cooldown, when the bot does not know the spell, or
-//                             when the name is unresolved. Infinity for a known spell with no cooldown entry (never
-//                             cast, or the entry was cleared or purged by a save): ready for "ever".
+// ready_for(spell)            ms the spell has been off cooldown (GameTime::GetSystemTime minus the end of its own
+//                             SpellHistory entry, remembered per bot by ai::spell::CooldownEnds since SpellHistory
+//                             erases expired entries). 0 while on cooldown, when the bot does not know the spell, or
+//                             when the name is unresolved. Infinity for a known spell whose cooldown end was never
+//                             seen (not cast since login, or evicted): ready for "ever".
 // ms_since_cast(spell)        ai::spell::SpellCastStamps::MsSince: ms since the bot started a cast of the spell through
 //                             PlayerbotAI::CastSpell (getMSTime clock; instants count from the cast). Name: resolved
 //                             like cooldown(). Infinity when never cast (or the name is unresolved), so

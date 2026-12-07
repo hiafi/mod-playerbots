@@ -9,6 +9,7 @@
 #include "MageReworkIds.h"
 #include "MageReworkUtils.h"
 #include "Playerbots.h"
+#include "SpellHistory.h"
 #include "Timer.h"
 
 using namespace ai::mage_rework;
@@ -78,7 +79,7 @@ Creature* FindWaterElemental(Player* bot)
 bool FreezeReady(Player* bot)
 {
     Creature* pet = FindWaterElemental(bot);
-    return pet && pet->HasSpell(SPELL_WATER_ELEMENTAL_FREEZE) && !pet->HasSpellCooldown(SPELL_WATER_ELEMENTAL_FREEZE);
+    return pet && pet->HasSpell(SPELL_WATER_ELEMENTAL_FREEZE) && !pet->GetSpellHistory()->HasCooldown(SPELL_WATER_ELEMENTAL_FREEZE);
 }
 
 }  // namespace ai::mage_frost

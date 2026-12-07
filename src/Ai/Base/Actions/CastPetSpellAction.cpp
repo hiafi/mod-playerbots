@@ -8,6 +8,7 @@
 #include "Creature.h"
 #include "Playerbots.h"
 #include "Spell.h"
+#include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 
@@ -71,7 +72,7 @@ bool CastPetSpellAction::isPossible()
     if (!spellInfo || spellInfo->IsPassive() || !pet || !target || !target->IsInWorld() || !target->IsInMap(bot))
         return false;
 
-    if (!pet->HasSpell(_spellId) || pet->HasSpellCooldown(_spellId) || pet->HasUnitState(UNIT_STATE_CASTING) ||
+    if (!pet->HasSpell(_spellId) || pet->GetSpellHistory()->HasCooldown(_spellId) || pet->HasUnitState(UNIT_STATE_CASTING) ||
         pet->GetDistance(target) > sPlayerbotAIConfig.SightDistance)
         return false;
 
@@ -102,9 +103,8 @@ bool CastPetSpellAction::Execute(Event /*event*/)
     bool const wasFollowing = pet->HasUnitState(UNIT_STATE_FOLLOW);
     pet->ClearUnitState(UNIT_STATE_FOLLOW);
 
-    if (!spellInfo->IsCooldownStartedOnEvent())
-        pet->AddSpellCooldown(_spellId, 0, 0);
-
+    // No cooldown added before prepare: with SpellHistory both handlers leave it to the cast (Spell::SendSpellCooldown
+    // starts a charmed creature's cooldown through SpellHistory::HandleCooldowns)
     bool const started = spell->prepare(&spell->m_targets) == SPELL_CAST_OK;
 
     if (wasFollowing && !pet->IsInCombat())

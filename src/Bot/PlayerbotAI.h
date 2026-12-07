@@ -24,6 +24,7 @@
 #include "PlayerbotTextMgr.h"
 #include "SpellAuras.h"
 #include "SpellCastStamps.h"
+#include "SpellHistory.h"
 #include "Util.h"
 #include "WorldPacket.h"
 #include <stack>
@@ -422,6 +423,7 @@ public:
     void HandleBotOutgoingPacket(WorldPacket const& packet);
     ai::spell::OwnSpellResultLog& GetOwnSpellResults() { return ownSpellResults; }
     ai::spell::SpellCastStamps& GetSpellCastStamps() { return spellCastStamps; }
+    ai::spell::CooldownEnds& GetCooldownEnds() { return cooldownEnds; }
     // Ms (getMSTime clock) since the combat engine became active; 0 while another engine is.
     uint32 GetCombatTimeMs() const;
     void HandleMasterIncomingPacket(WorldPacket const& packet);
@@ -520,6 +522,7 @@ public:
     static bool NeedsAmmo(Player const* bot);
     Item* FindBandage() const;
     Item* FindOpenableItem() const;
+    Item* FindOpenJunkItem() const;
     Item* FindLockedItem() const;
     Item* FindConsumable(uint32 itemId) const;
     Item* FindStoneFor(Item* weapon) const;
@@ -714,6 +717,7 @@ protected:
     bool spellInterruptRequested = false;
     ai::spell::OwnSpellResultLog ownSpellResults;
     ai::spell::SpellCastStamps spellCastStamps;
+    ai::spell::CooldownEnds cooldownEnds;
     // Custom: GS5 S6 - the last spell this bot cast that starts a GCD; its StartRecoveryCategory probes the GCD
     uint32 gcdProbeSpellId = 0;
     uint32 combatEngineStartMs = 0;

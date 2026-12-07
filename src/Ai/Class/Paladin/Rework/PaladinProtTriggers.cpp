@@ -10,6 +10,7 @@
 #include "PaladinProtUtils.h"
 #include "PaladinReworkIds.h"
 #include "Playerbots.h"
+#include "SpellHistory.h"
 
 using namespace ai::paladin_rework;
 using ai::health::EffectiveHealthPct;
@@ -34,7 +35,7 @@ constexpr uint8 HOLY_WRATH_ENEMY_COUNT = 2;
 bool OwnsAny(Player* bot, std::vector<uint32> const& ids) { return ai::aura::HasAnyAura(bot, ids, bot->GetGUID()); }
 
 // Unknown spells count as unavailable.
-bool SpellUnavailable(Player* bot, uint32 spellId) { return !bot->HasSpell(spellId) || bot->HasSpellCooldown(spellId); }
+bool SpellUnavailable(Player* bot, uint32 spellId) { return !bot->HasSpell(spellId) || bot->GetSpellHistory()->HasCooldown(spellId); }
 }  // namespace
 
 bool PaladinProtTrigger::IsActive()

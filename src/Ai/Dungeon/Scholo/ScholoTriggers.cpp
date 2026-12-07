@@ -7,11 +7,12 @@
 #include "ScholoTriggers.h"
 #include "Playerbots.h"
 #include "ScholoShared.h"
+#include "SpellHistory.h"
 
 using namespace ScholoShared;
 
 bool ScholoWorkBenchSawDescendingTrigger::IsActive()
 {
     Creature* bench = GetSeatedWorkBench(bot);
-    return bench && bench->HasAura(SPELL_SAW_DESCENDING) && !bench->HasSpellCooldown(SPELL_WRENCH_FREE);
+    return bench && bench->HasAura(SPELL_SAW_DESCENDING) && !bench->GetSpellHistory()->HasCooldown(SPELL_WRENCH_FREE);
 }

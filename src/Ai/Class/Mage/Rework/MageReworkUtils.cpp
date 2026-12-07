@@ -12,6 +12,7 @@
 #include "Playerbots.h"
 #include "SpellAuraEffects.h"
 #include "SpellAuras.h"
+#include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include <algorithm>
@@ -47,7 +48,7 @@ bool ManaGemUsable(PlayerbotAI* botAI)
     for (_Spell const& spell : gem->GetTemplate()->Spells)
     {
         if (spell.SpellId > 0 &&
-            (bot->HasSpellCooldown(static_cast<uint32>(spell.SpellId)) ||
+            (bot->GetSpellHistory()->HasCooldown(static_cast<uint32>(spell.SpellId)) ||
              !botAI->CanCastSpell(static_cast<uint32>(spell.SpellId), bot, false, nullptr, gem)))
             return false;
     }

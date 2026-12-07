@@ -9,6 +9,7 @@
 #include "PaladinReworkIds.h"
 #include "PaladinReworkUtils.h"
 #include "Playerbots.h"
+#include "SpellHistory.h"
 #include "TargetTypeUtils.h"
 #include <functional>
 #include <vector>
@@ -210,7 +211,7 @@ uint32 PaladinSealChoiceValue::Calculate()
     for (SealRule const& rule : *rules)
     {
         // Recasting the active seal resets its stacks
-        if (!bot->HasSpell(rule.sealId) || bot->HasSpellCooldown(rule.sealId) ||
+        if (!bot->HasSpell(rule.sealId) || bot->GetSpellHistory()->HasCooldown(rule.sealId) ||
             ai::aura::HasAnyAura(bot, {rule.sealId}, bot->GetGUID()))
             continue;
 
@@ -235,7 +236,7 @@ uint32 PaladinAuraChoiceValue::Calculate()
             firstKnown = id;
 
         // An aura still on its press cooldown (e.g. after a death) would block the bot from running any aura
-        if (!ai::aura::HasAuraFromOtherCaster(bot, id) && !bot->HasSpellCooldown(id))
+        if (!ai::aura::HasAuraFromOtherCaster(bot, id) && !bot->GetSpellHistory()->HasCooldown(id))
             return id;
     }
 
@@ -291,22 +292,22 @@ uint32 PaladinAuraSwapValue::Calculate()
     if (holy && AI_VALUE2(uint8, "party members below", HOLY_SWAP_SAFE_HEALTH_PCT) > 0)
         return 0;
 
-    // HasSpellCooldown covers each aura's 60 s press cooldown and the 15 s lock a press puts on the others;
+    // SpellHistory::HasCooldown covers each aura's 60 s press cooldown and the 15 s lock a press puts on the others;
     // the lock never shortens a longer own cooldown because spell_pal_aura_press restores it.
     // Back as soon as it can be pressed, whatever the mana - but only out of this rule's own swap: an aura the
     // bot was told to run stays
     if (current == swap)
-        return AI_VALUE(uint32, "paladin aura swapped") == swap && !bot->HasSpellCooldown(back) ? back : 0;
+        return AI_VALUE(uint32, "paladin aura swapped") == swap && !bot->GetSpellHistory()->HasCooldown(back) ? back : 0;
 
     // Out of combat the bot drinks instead: an early press would spend the burst and the 60 s cooldown
     bool const lowMana = holy ? manaPct <= HOLY_RESISTANCE_CYCLE_MANA_PCT : manaPct < CONCENTRATION_SWAP_MANA_PCT;
-    if (!lowMana || !bot->IsInCombat() || bot->HasSpellCooldown(swap))
+    if (!lowMana || !bot->IsInCombat() || bot->GetSpellHistory()->HasCooldown(swap))
         return 0;
 
     // Holy cycles only out of its own Concentration, and only once Concentration will be pressable again when
     // the 15 s lock ends, so it never waits on Resistance for the rest of a 60 s cooldown
     if (holy && (current != SPELL_CONCENTRATION_AURA ||
-                 bot->GetSpellCooldownDelay(SPELL_CONCENTRATION_AURA) > AURA_CATEGORY_LOCK_MS))
+                 bot->GetSpellHistory()->GetRemainingCooldown(SPELL_CONCENTRATION_AURA) > AURA_CATEGORY_LOCK_MS))
         return 0;
 
     return swap;
