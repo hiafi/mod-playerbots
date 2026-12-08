@@ -33,10 +33,12 @@ std::vector<Player*> GetGroupPlayers(Player* bot)
     return players;
 }
 
-// A member on another map is still in the world but belongs to another map thread
+// A member on another map is still in the world but belongs to another map thread. Custom: a member in another phase
+// (Wailing Caverns' Shared Dream) is out of reach too; IsInMap ignores phase and the core refuses the cast
 bool IsInHealRange(Player* bot, Unit* unit)
 {
-    return unit == bot || (unit->IsInWorld() && unit->IsInMap(bot) && bot->IsWithinDist(unit, HEAL_RANGE));
+    return unit == bot ||
+           (unit->IsInWorld() && unit->IsInMap(bot) && bot->InSamePhase(unit) && bot->IsWithinDist(unit, HEAL_RANGE));
 }
 
 bool IsInHealRangeAndSight(Player* bot, Unit* unit)

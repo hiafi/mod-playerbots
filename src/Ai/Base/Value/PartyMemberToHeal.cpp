@@ -141,7 +141,8 @@ bool PartyMemberToHeal::Check(Unit* player)
     // return player && player != bot && player->GetMapId() == bot->GetMapId() && player->IsInWorld() &&
     //     ServerFacade::instance().GetDistance2d(bot, player) < (player->IsPlayer() && PlayerbotAI::IsTank((Player*)player) ? 50.0f
     //     : 40.0f);
-    return player->GetMapId() == bot->GetMapId() && !player->IsCharmed() &&
+    // Custom: a member in another phase (Wailing Caverns' Shared Dream) cannot be healed: the core refuses the cast
+    return player->GetMapId() == bot->GetMapId() && bot->InSamePhase(player) && !player->IsCharmed() &&
            bot->GetDistance2d(player) < sPlayerbotAIConfig.HealDistance * 2 && bot->IsWithinLOSInMap(player);
 }
 
@@ -161,6 +162,8 @@ Unit* HealerLowMana::Calculate()
         if (player->IsGameMaster() || !player->IsAlive())
             continue;
         if (!PlayerbotAI::IsHeal(player))
+            continue;
+        if (!bot->InSamePhase(player))  // Custom: no mana help across phases (Wailing Caverns' Shared Dream)
             continue;
 
         float mana = player->GetPowerPct(POWER_MANA);

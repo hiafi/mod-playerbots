@@ -110,7 +110,8 @@ bool PartyMemberValue::Check(Unit* player)
     // sPlayerbotAIConfig.SightDistance, false);
     bool isGM = player->ToPlayer() && player->ToPlayer()->IsGameMaster();
     // Custom: mod-boss-mechanics hook (Shadowfang Keep F1) - no buffs or cures for a teammate turned against the group
-    return player && player->GetMapId() == bot->GetMapId() && !isGM &&
+    // Custom: a member in another phase (Wailing Caverns' Shared Dream) is out of reach: the core refuses the cast
+    return player && player->GetMapId() == bot->GetMapId() && bot->InSamePhase(player) && !isGM &&
            !AttackersValue::IsHostileTeammate(player, bot) &&
            bot->GetDistance(player) < sPlayerbotAIConfig.SpellDistance * 2 &&
            bot->IsWithinLOS(player->GetPositionX(), player->GetPositionY(), player->GetPositionZ());

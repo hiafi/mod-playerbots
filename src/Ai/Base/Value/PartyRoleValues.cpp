@@ -128,7 +128,7 @@ Player* FindAttackedMemberBelow(PlayerbotAI* botAI, float pct, std::function<boo
 bool PartyHasHealerValue::Calculate()
 {
     for (Player* member : GetGroupPlayers(bot))
-        if (member != bot && bot->IsWithinDist(member, HEAL_RANGE) && PlayerbotAI::IsHeal(member))
+        if (member != bot && IsInHealRange(bot, member) && PlayerbotAI::IsHeal(member))  // in reach and phase
             return true;
 
     return false;

@@ -130,7 +130,7 @@ ObjectGuid RestoLifebloomSecondValue::CalculateGuid()
         for (Player* member : members)
         {
             if (member->GetGUID() == _second && member->IsAlive() && member->GetMap() == bot->GetMap() &&
-                (member->HasAura(33763, bot->GetGUID()) || IsInHealRange(bot, member)))
+                bot->InSamePhase(member) && (member->HasAura(33763, bot->GetGUID()) || IsInHealRange(bot, member)))
                 return _second;
         }
     }
