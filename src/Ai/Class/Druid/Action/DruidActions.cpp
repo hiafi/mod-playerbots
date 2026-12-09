@@ -243,7 +243,7 @@ Unit* CastRejuvenationOnNotFullAction::GetTarget()
         {
             continue;
         }
-        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
+        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance || !bot->InSamePhase(player))
         {
             continue;
         }
@@ -273,7 +273,7 @@ ObjectGuid BlanketHotTargetValue::Calculate()
     {
         return member && member->IsAlive() &&
                !member->IsGameMaster() &&
-               bot->GetDistance2d(member) <= sPlayerbotAIConfig.SpellDistance &&
+               bot->GetDistance2d(member) <= sPlayerbotAIConfig.SpellDistance && bot->InSamePhase(member) &&
                !botAI->HasAura(qualifier, member, false, true) &&
                bot->IsWithinLOSInMap(member);
     };

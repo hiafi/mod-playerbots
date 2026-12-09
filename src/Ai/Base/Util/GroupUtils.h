@@ -22,7 +22,7 @@ constexpr float HEAL_RANGE = 40.0f;
 // Living group players in the bot's map instance, bot included. Without a group, just the bot. IsInMap compares
 // the Map* itself, so members in another instance of the same map id are left out.
 std::vector<Player*> GetGroupPlayers(Player* bot);
-// The unit is the bot, or in the bot's map instance and within HEAL_RANGE.
+// The unit is the bot, or in the bot's map instance, in a phase the bot shares and within HEAL_RANGE.
 bool IsInHealRange(Player* bot, Unit* unit);
 // IsInHealRange and in line of sight.
 bool IsInHealRangeAndSight(Player* bot, Unit* unit);

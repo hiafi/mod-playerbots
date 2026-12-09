@@ -38,7 +38,7 @@ Unit* CastPowerWordShieldOnAlmostFullHealthBelowAction::GetTarget()
         {
             continue;
         }
-        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
+        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance || !bot->InSamePhase(player))
         {
             continue;
         }
@@ -67,7 +67,7 @@ bool CastPowerWordShieldOnAlmostFullHealthBelowAction::isUseful()
         {
             continue;
         }
-        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
+        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance || !bot->InSamePhase(player))
         {
             continue;
         }
@@ -93,7 +93,7 @@ Unit* CastPowerWordShieldOnNotFullAction::GetTarget()
         {
             continue;
         }
-        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance)
+        if (player->GetDistance2d(bot) > sPlayerbotAIConfig.SpellDistance || !bot->InSamePhase(player))
         {
             continue;
         }

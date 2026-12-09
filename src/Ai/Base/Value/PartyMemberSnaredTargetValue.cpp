@@ -25,6 +25,9 @@ public:
         if (unit->GetMapId() != botAI->GetBot()->GetMapId())
             return false;
 
+        if (!botAI->GetBot()->InSamePhase(unit))  // Custom: out of reach in another phase (Wailing Caverns' dream)
+            return false;
+
         if (!botAI->GetBot()->IsWithinLOSInMap(unit))
             return false;
 
