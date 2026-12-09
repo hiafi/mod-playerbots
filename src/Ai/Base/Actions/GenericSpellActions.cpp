@@ -142,6 +142,22 @@ namespace
         return effectInfo.Effect == SPELL_EFFECT_APPLY_AURA &&
                effectInfo.ApplyAuraName == SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN && effectInfo.CalcValue() > 0;
     }
+
+    // Custom: the enemy a harmful Use goes at (Ripclaw's Collar): the bot's current target, only in combat, alive,
+    // attackable, in sight and in the spell's range. Nullptr when the spell needs no enemy unit or none qualifies.
+    Unit* GetEnemyUseTarget(Player* bot, Unit* target, SpellInfo const* spellInfo)
+    {
+        if (!(spellInfo->GetExplicitTargetMask() & TARGET_FLAG_UNIT_ENEMY) || !bot->IsInCombat())
+            return nullptr;
+
+        if (!target || !target->IsAlive() || !target->IsInWorld() || !bot->IsValidAttackTarget(target))
+            return nullptr;
+
+        if (!bot->IsWithinDistInMap(target, spellInfo->GetMaxRange(false, bot)) || !bot->IsWithinLOSInMap(target))
+            return nullptr;
+
+        return target;
+    }
 }
 
 CastSpellAction::CastSpellAction(PlayerbotAI* botAI, std::string const spell)
@@ -564,6 +580,7 @@ bool UseTrinketAction::UseTrinket(Item* item)
     int32 itemSpellCooldown = 0;
     uint32 itemSpellCategory = 0;
     int32 itemSpellCategoryCooldown = 0;
+    Unit* enemyTarget = nullptr;  // Custom: set for a Use whose spell targets an enemy
 
     for (uint8 i = 0; i < MAX_ITEM_PROTO_SPELLS; ++i)
     {
@@ -602,8 +619,22 @@ bool UseTrinketAction::UseTrinket(Item* item)
             }
 
             SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
-            if (!spellInfo || !spellInfo->IsPositive())
+            if (!spellInfo)
                 return false;
+
+            // Custom: a harmful Use that needs an enemy unit goes at the bot's current target (GetEnemyUseTarget);
+            // any other harmful Use is still skipped. The self-buff checks below are for positive Uses only.
+            if (!spellInfo->IsPositive())
+            {
+                enemyTarget = GetEnemyUseTarget(bot, AI_VALUE(Unit*, "current target"), spellInfo);
+                if (!enemyTarget || GetMixedTriggerTrinketSpellIds().count(spellId) ||
+                    !botAI->CanCastSpell(spellId, enemyTarget, false, nullptr, item))
+                {
+                    return false;
+                }
+
+                break;
+            }
 
             bool applyAura = false;
             bool restoresMana = false;
@@ -670,8 +701,17 @@ bool UseTrinketAction::UseTrinket(Item* item)
     WorldPacket packet(CMSG_USE_ITEM);
     packet << bagIndex << slot << cast_count << spellId << item_guid << glyphIndex << castFlags;
 
-    targetFlag = TARGET_FLAG_NONE;
-    packet << targetFlag << bot->GetPackGUID();
+    // Custom: an enemy-targeted Use sends its target; every other Use stays untargeted as before
+    if (enemyTarget)
+    {
+        targetFlag = TARGET_FLAG_UNIT;
+        packet << targetFlag << enemyTarget->GetPackGUID();
+    }
+    else
+    {
+        targetFlag = TARGET_FLAG_NONE;
+        packet << targetFlag << bot->GetPackGUID();
+    }
 
     // HandleUseItemOpcode can destroy the trinket on its last charge.
     uint32 const itemId = item->GetEntry();
