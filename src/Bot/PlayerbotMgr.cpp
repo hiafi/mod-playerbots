@@ -16,6 +16,7 @@
 #include "Define.h"
 #include "Group.h"
 #include "GuildMgr.h"
+#include "HeroMechanics.h"
 #include "ObjectAccessor.h"
 #include "ObjectGuid.h"
 #include "ObjectMgr.h"
@@ -101,6 +102,19 @@ void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId
 
     WorldSession* masterSession = masterAccountId ? sWorldSessionMgr->FindSession(masterAccountId) : nullptr;
     Player* masterPlayer = masterSession ? masterSession->GetPlayer() : nullptr;
+
+    // Custom: a Hero (class 10) has no bot AI until HC10, so no path (add, addaccount, login, autologin) logs one in
+    // as a bot; random and addclass bots are never Heroes
+    if (CharacterCacheEntry const* cache = sCharacterCache->GetCharacterCacheByGuid(playerGuid))
+    {
+        if (Hero::IsHeroClass(cache->Class))
+        {
+            if (masterSession)
+                ChatHandler(masterSession).SendSysMessage("A Hero can't be a bot yet.");
+
+            return;
+        }
+    }
 
     bool isRndbot = !masterAccountId;
     bool sameAccount = sPlayerbotAIConfig.AllowAccountBots && accountId == masterAccountId;
@@ -973,6 +987,13 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
         return messages;
     }
 
+    // Custom: initself runs the bot gear and talent factory, which has no Hero kit until HC10
+    if (!strncmp(cmd, "initself", 8) && Hero::IsHero(master))
+    {
+        messages.push_back("A Hero can't be a bot yet.");
+        return messages;
+    }
+
     if (!strcmp(cmd, "initself"))
     {
         if (master->CanBeGameMaster())
@@ -1116,6 +1137,9 @@ std::vector<std::string> PlayerbotHolder::HandlePlayerbotCommand(char const* arg
             if (master->isTaxiCheater())
                 master->SetTaxiCheater(false);
         }
+        // Custom: a Hero has no bot AI until HC10 (turning an active selfbot off above still works)
+        else if (Hero::IsHero(master))
+            messages.push_back("A Hero can't be a bot yet.");
         else if (sPlayerbotAIConfig.SelfBotLevel == 0)
             messages.push_back("SelfBot is disabled server-wide.");
         else if (sPlayerbotAIConfig.SelfBotLevel == 1 && !master->CanBeGameMaster())

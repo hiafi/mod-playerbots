@@ -6,6 +6,7 @@
 #ifndef PLAYERBOTS_PALADINBLESSINGHELPER_H
 #define PLAYERBOTS_PALADINBLESSINGHELPER_H
 
+#include "HeroMechanics.h"
 #include "ObjectAccessor.h"
 #include "PaladinBlessingRegistry.h"
 #include "PaladinBlessingTypes.h"
@@ -28,7 +29,9 @@ namespace ai::blessing
     inline bool IsHumanPaladin(ObjectGuid guid)
     {
         Player* player = ObjectAccessor::FindPlayer(guid);
-        return player && player->getClass() == CLASS_PALADIN && GET_PLAYERBOT_AI(player) == nullptr;
+        // Custom: a human Hero that cast a blessing is a human caster too, so bots don't overwrite its blessings
+        return player && (player->getClass() == CLASS_PALADIN || Hero::IsHero(player)) &&
+               GET_PLAYERBOT_AI(player) == nullptr;
     }
 
     // Maps a blessing category to the AuraType that carries its primary stat effect.

@@ -28,6 +28,7 @@
 #include "GameTime.h"
 #include "GuildMgr.h"
 #include "HealthUtils.h"
+#include "HeroMechanics.h"
 #include "LFGMgr.h"
 #include "LastMovementValue.h"
 #include "LastSpellCastValue.h"
@@ -2089,6 +2090,11 @@ bool PlayerbotAI::IsRanged(Player* player, bool bySpec)
     if (!bySpec && botAi)
         return botAi->ContainsStrategy(STRATEGY_TYPE_RANGED);
 
+    // Custom: a human Hero (bots are never Heroes) has no talent tab; it is melee while tanking, in a feral form or
+    // with a melee stand-in class (decision 34A)
+    if (Hero::IsHero(player))
+        return !Hero::IsMeleeNow(player);
+
     int tab = AiFactory::GetPlayerSpecTab(player);
     switch (player->getClass())
     {
@@ -2459,6 +2465,11 @@ bool PlayerbotAI::IsTank(Player* player, bool bySpec)
     if (!bySpec && botAi)
         return botAi->ContainsStrategy(STRATEGY_TYPE_TANK);
 
+    // Custom: a human Hero tanks while it holds a tank aura (decision 34A, Hero::TANK_AURAS); the raid main-tank
+    // flag is read by GetMainTankGuid and IsExplicitMainTank
+    if (Hero::IsHero(player))
+        return Hero::IsTankNow(player);
+
     int tab = AiFactory::GetPlayerSpecTab(player);
     switch (player->getClass())
     {
@@ -2546,6 +2557,10 @@ bool PlayerbotAI::IsDps(Player* player, bool bySpec)
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
     if (!bySpec && botAi)
         return botAi->ContainsStrategy(STRATEGY_TYPE_DPS);
+
+    // Custom: a human Hero is a DPS unless it tanks; it is never a healer until H1 gives it a spec (ruling 43A)
+    if (Hero::IsHero(player))
+        return !Hero::IsTankNow(player);
 
     int tab = AiFactory::GetPlayerSpecTab(player);
     switch (player->getClass())
