@@ -2465,7 +2465,7 @@ bool PlayerbotAI::IsTank(Player* player, bool bySpec)
     if (!bySpec && botAi)
         return botAi->ContainsStrategy(STRATEGY_TYPE_TANK);
 
-    // Custom: a human Hero tanks while it holds a tank aura or knows Living Earth (decision 34A); the raid main-tank
+    // Custom: a human Hero tanks while it holds a tank aura (decision 34A, Hero::TANK_AURAS); the raid main-tank
     // flag is read by GetMainTankGuid and IsExplicitMainTank
     if (Hero::IsHero(player))
         return Hero::IsTankNow(player);
