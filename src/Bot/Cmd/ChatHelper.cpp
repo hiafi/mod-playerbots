@@ -8,6 +8,7 @@
 #include "AiFactory.h"
 #include "Common.h"
 #include "DBCStores.h"
+#include "HeroMechanics.h"
 #include "ItemTemplate.h"
 #include "ObjectMgr.h"
 #include "PlayerbotSpellRepository.h"
@@ -706,8 +707,19 @@ std::string const ChatHelper::FormatClass(Player* player, int8 spec)
 {
     uint8 cls = player->getClass();
 
+    // Custom: look up with find(), not operator[], so a class or spec with no name (a Hero, class 10) never inserts
+    // into the shared static maps from a map-update thread
+    std::string specName;
+    auto classSpecs = specs.find(cls);
+    if (classSpecs != specs.end())
+    {
+        auto specItr = classSpecs->second.find(spec);
+        if (specItr != classSpecs->second.end())
+            specName = specItr->second;
+    }
+
     std::ostringstream out;
-    out << specs[cls][spec] << " (";
+    out << specName << " (";
 
     std::map<uint8, uint32> tabs = AiFactory::GetPlayerSpecTabs(player);
     uint32 c0 = tabs[0];
@@ -718,11 +730,19 @@ std::string const ChatHelper::FormatClass(Player* player, int8 spec)
     out << (c1 ? "|h|cff00ff00" : "") << c1 << "|h|cffffffff/";
     out << (c2 ? "|h|cff00ff00" : "") << c2 << "|h|cffffffff";
 
-    out << ")|r " << classes[cls];
+    out << ")|r " << FormatClass(cls);
     return out.str();
 }
 
-std::string const ChatHelper::FormatClass(uint8 cls) { return classes[cls]; }
+std::string const ChatHelper::FormatClass(uint8 cls)
+{
+    // Custom: find(), not operator[] (see above); a Hero has no entry in the classes map
+    auto itr = classes.find(cls);
+    if (itr != classes.end())
+        return itr->second;
+
+    return Hero::IsHeroClass(cls) ? "hero" : "";
+}
 
 std::string const ChatHelper::FormatRace(uint8 race)
 {

@@ -5,6 +5,7 @@
  */
 
 #include "PartyMemberWithoutItemValue.h"
+#include "HeroMechanics.h"
 #include "Playerbots.h"
 
 class PlayerWithoutItemPredicate : public FindPlayerPredicate, public PlayerbotAIAware
@@ -84,8 +85,9 @@ public:
             return false;
 
         uint8 cls = member->getClass();
+        // Custom: a Hero always has a mana pool (decision 11), so mages conjure water for it too
         return cls == CLASS_DRUID || cls == CLASS_HUNTER || cls == CLASS_PALADIN || cls == CLASS_PRIEST ||
-               cls == CLASS_SHAMAN || cls == CLASS_WARLOCK;
+               cls == CLASS_SHAMAN || cls == CLASS_WARLOCK || Hero::IsHero(member);
     }
 };
 

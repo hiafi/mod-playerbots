@@ -7,6 +7,7 @@
 #include "AiFactory.h"
 #include "AiObjectContext.h"
 #include "GenericBuffUtils.h"
+#include "HeroMechanics.h"
 #include "PaladinBlessingHelper.h"
 #include "Pet.h"
 #include "PlayerbotAI.h"
@@ -30,6 +31,16 @@ RoleProfile ResolveRoleProfile(Player* player)
 {
     if (!player)
         return ROLE_CASTER;
+
+    // Custom: a human Hero (bots are never Heroes) gets the profile of its decision 34A role; it always has mana, so
+    // a Hero tank takes the druid tank row (Wisdom last) and a melee Hero the hybrid one
+    if (Hero::IsHero(player))
+    {
+        if (Hero::IsTankNow(player))
+            return ROLE_DRUID_TANK;
+
+        return Hero::IsMeleeNow(player) ? ROLE_HYBRID_DPS : ROLE_CASTER;
+    }
 
     switch (player->getClass())
     {
