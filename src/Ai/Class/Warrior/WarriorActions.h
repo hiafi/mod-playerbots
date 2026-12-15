@@ -42,7 +42,13 @@ public:
 MELEE_ACTION(CastChallengingShoutAction, "challenging shout");
 DEBUFF_ACTION_R(CastIntimidatingShoutAction, "intimidating shout", 8.0f);
 // shouts 2.4.3
-BUFF_ACTION(CastCommandingShoutAction, "commanding shout");
+// Custom: skipped under a stronger Blood Pact, which would make it land nothing for 10 rage (buff-bounce follow-up)
+class CastCommandingShoutAction : public CastBuffSpellAction
+{
+public:
+    CastCommandingShoutAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "commanding shout") {}
+    bool isUseful() override;
+};
 
 // arms
 MELEE_ACTION(CastHeroicStrikeAction, "heroic strike");

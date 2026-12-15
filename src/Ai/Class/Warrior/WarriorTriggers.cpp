@@ -5,6 +5,7 @@
  */
 
 #include "WarriorTriggers.h"
+#include "AuraIdUtils.h"
 #include "Playerbots.h"
 
 #include <cmath>
@@ -144,4 +145,13 @@ bool BattleShoutTrigger::IsActive()
     }
 
     return true;
+}
+
+// Custom: buff-bounce follow-up. Commanding Shout and Blood Pact share "Flat HP Buffs" (spell_group 1093,
+// EXCLUSIVE_HIGHEST). The shout is a party area spell, so under a stronger Blood Pact the cast succeeds, lands nothing
+// on the bot and this trigger fired again on every global cooldown, spending rage each time.
+bool CommandingShoutTrigger::IsActive()
+{
+    return BuffTrigger::IsActive() &&
+           !ai::aura::OutrankedByOtherBuff(bot, bot, AI_VALUE2(uint32, "spell id", "commanding shout"));
 }

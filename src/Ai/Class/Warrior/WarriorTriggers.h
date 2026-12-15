@@ -21,7 +21,13 @@ BUFF_TRIGGER(BattleStanceTrigger, "battle stance");
 BUFF_TRIGGER(DefensiveStanceTrigger, "defensive stance");
 BUFF_TRIGGER(BerserkerStanceTrigger, "berserker stance");
 BUFF_TRIGGER(ShieldBlockTrigger, "shield block");
-BUFF_TRIGGER(CommandingShoutTrigger, "commanding shout");
+// Custom: the shout lands nothing under a stronger Blood Pact, so it is not "missing" then (buff-bounce follow-up)
+class CommandingShoutTrigger : public BuffTrigger
+{
+public:
+    CommandingShoutTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "commanding shout") {}
+    bool IsActive() override;
+};
 DEBUFF_TRIGGER(DisarmDebuffTrigger, "disarm");
 DEBUFF_TRIGGER(SunderArmorDebuffTrigger, "sunder armor");
 DEBUFF_TRIGGER(MortalStrikeDebuffTrigger, "mortal strike");
