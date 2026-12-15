@@ -34,6 +34,8 @@ protected:
     bool MayHardCast(Unit* healTarget);
     // Flash of Light's mana tiers: none below 5% mana, and below 15% only on a target under 70%.
     bool FlashManaAllows(Unit* healTarget);
+    // Flash of Light is in the spellbook (learned at 20): the Flash lines stay off without it.
+    bool KnowsFlash();
 };
 
 #define HOLY_TRIGGER(clazz, triggerName)                                                          \

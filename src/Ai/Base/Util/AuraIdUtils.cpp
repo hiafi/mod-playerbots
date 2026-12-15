@@ -7,6 +7,8 @@
 #include "AuraIdUtils.h"
 #include "SpellAuraEffects.h"
 #include "SpellAuras.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "Unit.h"
 
 #include <algorithm>
@@ -81,6 +83,32 @@ bool HasAuraFromOtherCaster(Unit* unit, uint32 spellId)
     {
         Aura const* aura = itr->second->GetBase();
         if (aura && aura->GetCasterGUID() != unit->GetGUID())
+            return true;
+    }
+
+    return false;
+}
+
+// The core's own test (Spell::CheckCast, "check if target already has the same type, but more powerful aura"),
+// without its single-target restriction
+bool OutrankedByOtherBuff(Unit* caster, Unit* target, uint32 spellId)
+{
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+    if (!caster || !target || !spellInfo)
+        return false;
+
+    uint8 auraMask = 0;
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+    {
+        if (spellInfo->Effects[i].IsAura())
+            auraMask |= 1 << i;
+    }
+
+    for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+    {
+        if ((auraMask & (1 << i)) &&
+            !target->IsHighestExclusiveAuraEffect(spellInfo, spellInfo->Effects[i].ApplyAuraName,
+                                                  spellInfo->Effects[i].CalcValue(caster), auraMask))
             return true;
     }
 

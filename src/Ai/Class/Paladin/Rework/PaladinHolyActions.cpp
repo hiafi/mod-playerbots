@@ -21,6 +21,7 @@ constexpr float HOLY_LIGHT_MAX_HEALTH_PCT = 75.0f;
 constexpr float FLASH_MAX_HEALTH_PCT = 90.0f;
 constexpr float LOW_MANA_FLASH_HEALTH_PCT = 70.0f;
 constexpr uint8 LOW_MANA_PCT = 15;
+constexpr uint8 MIN_MANA_PCT = 5;
 }  // namespace
 
 bool PaladinHolyShockAction::Execute(Event event)
@@ -68,11 +69,20 @@ PaladinHolyLightOnHealTargetAction::PaladinHolyLightOnHealTargetAction(Playerbot
 
 // Queued baskets outlive the tick that queued them, so re-check the widest trigger threshold (75% on the tank) and
 // the mana floor here; otherwise a stale basket could land a 2.5 s Holy Light on someone already topped up.
+// Without Flash of Light (below level 20) the trigger widens to Flash's band and mana tiers, and so does this check.
 bool PaladinHolyLightOnHealTargetAction::isUseful()
 {
     Unit* target = GetTarget();
-    return target && EffectiveHealthPct(target) < HOLY_LIGHT_MAX_HEALTH_PCT &&
-           AI_VALUE2(uint8, "mana", "self target") > LOW_MANA_PCT && CastOnValueAction::isUseful();
+    if (!target)
+        return false;
+
+    float const health = EffectiveHealthPct(target);
+    uint8 const mana = AI_VALUE2(uint8, "mana", "self target");
+    if (!AI_VALUE2(uint32, "spell id", ai::paladin_holy::FLASH_OF_LIGHT))
+        return health < FLASH_MAX_HEALTH_PCT && mana >= MIN_MANA_PCT &&
+               (mana >= LOW_MANA_PCT || health < LOW_MANA_FLASH_HEALTH_PCT) && CastOnValueAction::isUseful();
+
+    return health < HOLY_LIGHT_MAX_HEALTH_PCT && mana > LOW_MANA_PCT && CastOnValueAction::isUseful();
 }
 
 PaladinHolyFlashOfLightOnHealTargetAction::PaladinHolyFlashOfLightOnHealTargetAction(PlayerbotAI* botAI)
