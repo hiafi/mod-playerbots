@@ -18,6 +18,9 @@
 #include "DeathKnightReworkUtils.h"
 #include "DruidReworkUtils.h"
 #include "GuildMgr.h"
+#include "HeroAbilities.h"
+#include "HeroMechanics.h"
+#include "HeroProfileStore.h"
 #include "InventoryAction.h"
 #include "Item.h"
 #include "ItemPackets.h"
@@ -235,6 +238,23 @@ bool HasCreatureSpawnRow(uint32 entry)
     }();
 
     return spawnedEntries.find(entry) != spawnedEntries.end();
+}
+
+// Custom: Classless Hero HC10 - the stock class a Hero (class 10) bot plays, 0 for every other bot
+uint8 HeroBotProfile(Player const* bot)
+{
+    return Hero::IsHeroClass(bot->getClass()) ? HeroProfileStore::Instance().Get(bot->GetGUID().GetCounter()) : 0;
+}
+
+// Custom: Classless Hero HC10 - a Hero bot starts with its profile class's outfit (a mage profile wants its staff),
+// or the Hero's own when its race has none for that class
+CharStartOutfitEntry const* GetStartOutfit(Player const* bot)
+{
+    if (uint8 const profile = HeroBotProfile(bot))
+        if (CharStartOutfitEntry const* entry = GetCharStartOutfitEntry(bot->getRace(), profile, bot->getGender()))
+            return entry;
+
+    return GetCharStartOutfitEntry(bot->getRace(), bot->getClass(), bot->getGender());
 }
 }
 
@@ -1049,6 +1069,9 @@ void PlayerbotFactory::Randomize(bool incremental)
     pmo = sPerfMonitor.start(PERF_MON_RNDBOT, "PlayerbotFactory_Spells2");
     LOG_DEBUG("playerbots", "Initializing spells (step 2)...");
     InitAvailableSpells();
+    // Custom: Classless Hero HC10 - the kit's ranks that need a talent spell learned just above
+    if (Hero::IsHero(bot))
+        InitClassSpells();
     if (pmo)
         pmo->finish();
 
@@ -1243,6 +1266,9 @@ void PlayerbotFactory::Refresh()
         bot->GetLevel() < sPlayerbotAIConfig.EquipAndSpecPersistenceLevel)
     {
         InitTalentsTree(true, true, true);
+        // Custom: Classless Hero HC10 - the kit's ranks that need a talent spell learned just above
+        if (Hero::IsHero(bot))
+            InitClassSpells();
     }
     if (bot->GetLevel() >= sPlayerbotAIConfig.MinEnchantingBotLevel)
         ApplyEnchantAndGemsNew();
@@ -2545,7 +2571,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
     if (level < 5)
     {
         // original items
-        if (CharStartOutfitEntry const* oEntry = GetCharStartOutfitEntry(bot->getRace(), bot->getClass(), bot->getGender()))
+        if (CharStartOutfitEntry const* oEntry = GetStartOutfit(bot))  // Custom: HC10 profile class
         {
             for (int j = 0; j < MAX_OUTFIT_ITEMS; ++j)
             {
@@ -3615,12 +3641,19 @@ void PlayerbotFactory::InitSkills()
     if (bot->GetLevel() >= sPlayerbotAIConfig.UseFastFlyMountAtMinLevel)
         bot->learnSpell(34091);
 
+    // Custom: Classless Hero HC10 - core owns a Hero's armor, shield, weapon and Dual Wield skills (6A, 28A): give back
+    // the login grants Randomize's ClearSpells took, and skip the class's armor and Dual Wield writes below. The
+    // weapon skill values still follow the profile class.
+    bool const hero = Hero::IsHero(bot);
+    if (hero)
+        Hero::GrantLoginProficiencies(bot);
+
     // Plate/Mail are granted from level 1 (the server grants them on login; dungeon-prereqs S1), not at 40
     uint32 skillLevel = 1;
     uint32 dualWieldLevel = bot->GetLevel() < 20 ? 0 : 1;
     SetRandomSkill(SKILL_DEFENSE);
     SetRandomSkill(SKILL_UNARMED);
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_DRUID:
             SetRandomSkill(SKILL_MACES);
@@ -3647,6 +3680,7 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_THROWN);
             // Rework: Dual Wield (674) is a level 10 spell; the level 20 gate above must not take the skill (and with
             // it the spell) from a 10-19 warrior
+            if (!hero)  // Custom: Classless Hero HC10
             {
                 uint32 const warriorDualWield = bot->GetLevel() < 10 ? 0 : 1;
                 bot->SetSkill(SKILL_DUAL_WIELD, 0, warriorDualWield, warriorDualWield);
@@ -3662,7 +3696,8 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_2H_MACES);
             SetRandomSkill(SKILL_2H_AXES);
             SetRandomSkill(SKILL_POLEARMS);
-            bot->SetSkill(SKILL_PLATE_MAIL, 0, skillLevel, skillLevel);
+            if (!hero)  // Custom: Classless Hero HC10
+                bot->SetSkill(SKILL_PLATE_MAIL, 0, skillLevel, skillLevel);
             break;
         case CLASS_PRIEST:
             SetRandomSkill(SKILL_MACES);
@@ -3678,7 +3713,8 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_2H_AXES);
             SetRandomSkill(SKILL_DAGGERS);
             SetRandomSkill(SKILL_FIST_WEAPONS);
-            bot->SetSkill(SKILL_MAIL, 0, skillLevel, skillLevel);
+            if (!hero)  // Custom: Classless Hero HC10
+                bot->SetSkill(SKILL_MAIL, 0, skillLevel, skillLevel);
             break;
         case CLASS_MAGE:
             SetRandomSkill(SKILL_SWORDS);
@@ -3705,9 +3741,12 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_POLEARMS);
             SetRandomSkill(SKILL_FIST_WEAPONS);
             SetRandomSkill(SKILL_THROWN);
-            bot->SetSkill(SKILL_DUAL_WIELD, 0, dualWieldLevel, dualWieldLevel);
-            bot->SetSkill(SKILL_MAIL, 0, skillLevel, skillLevel);
-            bot->SetCanDualWield(dualWieldLevel);
+            if (!hero)  // Custom: Classless Hero HC10
+            {
+                bot->SetSkill(SKILL_DUAL_WIELD, 0, dualWieldLevel, dualWieldLevel);
+                bot->SetSkill(SKILL_MAIL, 0, skillLevel, skillLevel);
+                bot->SetCanDualWield(dualWieldLevel);
+            }
             break;
         case CLASS_ROGUE:
             SetRandomSkill(SKILL_SWORDS);
@@ -3720,8 +3759,11 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_FIST_WEAPONS);
             SetRandomSkill(SKILL_THROWN);
             SetRandomSkill(SKILL_LOCKPICKING);
-            bot->SetSkill(SKILL_DUAL_WIELD, 0, 1, 1);
-            bot->SetCanDualWield(true);
+            if (!hero)  // Custom: Classless Hero HC10
+            {
+                bot->SetSkill(SKILL_DUAL_WIELD, 0, 1, 1);
+                bot->SetCanDualWield(true);
+            }
             break;
         case CLASS_DEATH_KNIGHT:
             SetRandomSkill(SKILL_SWORDS);
@@ -3860,6 +3902,19 @@ void PlayerbotFactory::InitAvailableSpells()
 
 void PlayerbotFactory::InitClassSpells()
 {
+    // Custom: Classless Hero HC10 - a Hero bot's kit is its profile class's hero_ability rows up to its level and
+    // race, learned like the selector learns them (no trainer, no learnSpell list; 8071 Stoneskin Totem has no row).
+    // The call ends with the Hero line sync, which also restores the system spells (rune haste).
+    if (Hero::IsHero(bot))
+    {
+        if (uint8 const profile = HeroBotProfile(bot))
+            Hero::Abilities::LearnAllAvailable(bot, profile);
+        else
+            LOG_ERROR("playerbots", "Hero bot {} has no profile class; no class spells learned", bot->GetName());
+
+        return;
+    }
+
     int32_t level = bot->GetLevel();
     switch (bot->getClass())
     {
@@ -4924,7 +4979,8 @@ void PlayerbotFactory::InitGlyphs(bool increment)
 
     // Playerbots.BotGlyphs = 0: bots carry no glyphs. Strip whatever is there and never pick any, ahead of the
     // custom_glyphs early-out below so a hand-set glyph is removed too.
-    if (!sPlayerbotAIConfig.BotGlyphs)
+    // Custom: Classless Hero HC10 - a Hero never has glyphs (14A)
+    if (!sPlayerbotAIConfig.BotGlyphs || Hero::IsHero(bot))
     {
         StripGlyphs(bot);
         bot->SendTalentsInfoData(false);
