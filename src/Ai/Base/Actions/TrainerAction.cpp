@@ -9,11 +9,27 @@
 #include "BisListMgr.h"
 #include "BudgetValues.h"
 #include "Event.h"
+#include "HeroAbilities.h"
+#include "HeroMechanics.h"
 #include "PlayerbotFactory.h"
 #include "PlayerbotTextMgr.h"
 #include "Playerbots.h"
 #include "ReputationMgr.h"
 #include "Trainer.h"
+
+namespace
+{
+// Custom: Classless Hero HC10 - core refuses a Hero at every class trainer (IsTrainerValidForPlayer), so a Hero bot's
+// class trainer is its profile class's: there it learns its profile kit the way the ability selector learns it
+bool IsHeroKitTrainer(Player* bot, Trainer::Trainer const* trainer)
+{
+    if (!Hero::IsHero(bot) || trainer->GetTrainerType() != Trainer::Type::Class)
+        return false;
+
+    uint8 const profile = PlayerbotAI::BotClass(bot);
+    return !Hero::IsHeroClass(profile) && trainer->GetTrainerRequirement() == profile;
+}
+}
 
 bool TrainerAction::Execute(Event event)
 {
@@ -36,6 +52,26 @@ bool TrainerAction::Execute(Event event)
                        (sPlayerbotAIConfig.AllowLearnTrainerSpells &&
                         // TODO: Rewrite to only exclude start primary profession skills and make config dependent.
                         (trainer->GetTrainerType() != Trainer::Type::Tradeskill || !IsRealPlayer(botAI->GetMaster())));
+
+    // Custom: Classless Hero HC10 - the profile kit up to the bot's level, free like the selector (an addclass Hero
+    // has no other trainer path: the level-up pass is random bots only)
+    if (IsHeroKitTrainer(bot, trainer))
+    {
+        if (!learnSpells)
+        {
+            botAI->TellMaster("I learn my Hero abilities here: say 'trainer learn'");
+            return true;
+        }
+
+        uint32 const learned = Hero::Abilities::LearnAllAvailable(bot, PlayerbotAI::BotClass(bot));
+        std::ostringstream out;
+        if (learned)
+            out << "Learned " << learned << " Hero abilities";
+        else
+            out << "No new Hero abilities to learn";
+        botAI->TellMaster(out);
+        return true;
+    }
 
     Iterate(target, learnSpells, spellId);
 
@@ -63,6 +99,10 @@ bool TrainerAction::isPossible()
     Trainer::Trainer* trainer = sObjectMgr->GetTrainer(target->GetEntry());
     if (!trainer)
         return false;
+
+    // Custom: Classless Hero HC10 - a Hero bot at its profile class's trainer (see IsHeroKitTrainer)
+    if (IsHeroKitTrainer(bot, trainer))
+        return true;
 
     if (!trainer->IsTrainerValidForPlayer(bot))
         return false;
@@ -334,7 +374,8 @@ bool BisGearAction::Execute(Event event)
         return false;
     }
 
-    if (sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass()))
+    // Custom: HC10 profile class
+    if (sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), PlayerbotAI::BotClass(bot)))
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
             "bis_pvp_refused_error", "bis is PvE only, bot is configured as PvP.", {}));
@@ -382,7 +423,7 @@ bool BisGearAction::Execute(Event event)
         }
         ilvl = static_cast<uint16>(parsed);
     }
-    uint8 cls = bot->getClass();
+    uint8 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     uint8 tab = AiFactory::GetPlayerSpecTab(bot);
     uint8 faction = bot->GetTeamId() == TEAM_ALLIANCE ? 1 : 2;
 

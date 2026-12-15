@@ -143,7 +143,7 @@ Unit* CastFocusMagicOnPartyAction::GetTarget()
             continue;
         }
 
-        if (member->getClass() == CLASS_MAGE)
+        if (PlayerbotAI::BotClass(member) == CLASS_MAGE)  // Custom: HC10 profile class
             return member;
 
         if (!casterDps && PlayerbotAI::IsCaster(member) && PlayerbotAI::IsDps(member))

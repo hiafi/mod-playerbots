@@ -8,6 +8,7 @@
 #include "AiFactory.h"
 #include "BroadcastHelper.h"
 #include "DeathKnightReworkIds.h"
+#include "HeroMechanics.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotFactory.h"
 #include "RandomPlayerbotMgr.h"
@@ -21,13 +22,15 @@ bool AutoMaintenanceOnLevelupAction::Execute(Event /*event*/)
 
     // Rework: a Blood Death Knight becomes a tank at level 10 (Blood Presence). The engines cache the strategy type
     // when they start, so rebuild the strategies once, now that the talents are picked
-    if (bot->getClass() == CLASS_DEATH_KNIGHT && bot->GetLevel() == ai::dk_rework::TANK_MIN_LEVEL &&
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT && bot->GetLevel() == ai::dk_rework::TANK_MIN_LEVEL &&
         sRandomPlayerbotMgr.IsRandomBot(bot))
         botAI->ResetStrategies();
 
     // Rework: a rogue's spec, and with it the tank role of the Combat tank build, starts with its first talent point.
     // The engines cache the strategy type when they start, so rebuild the strategies once, now that it is picked
-    if (bot->getClass() == CLASS_ROGUE && bot->GetLevel() == ai::rogue_rework::FIRST_TALENT_LEVEL &&
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(bot) == CLASS_ROGUE && bot->GetLevel() == ai::rogue_rework::FIRST_TALENT_LEVEL &&
         sRandomPlayerbotMgr.IsRandomBot(bot))
         botAI->ResetStrategies();
 
@@ -66,9 +69,10 @@ void AutoMaintenanceOnLevelupAction::AutoPickTalents()
     // (S2) likewise keeps the 1.0 / 1.1 / 1.3 / 1.4 slot its first point rolled
     std::map<uint8, uint32> tabs = AiFactory::GetPlayerSpecTabs(bot);
     bool const noTalentPoints = tabs[0] + tabs[1] + tabs[2] == 0;
-    bool const firstDeathKnightPoint = bot->getClass() == CLASS_DEATH_KNIGHT && noTalentPoints;
-    bool const firstRoguePoint = bot->getClass() == CLASS_ROGUE && noTalentPoints;
-    bool const firstWarriorPoint = bot->getClass() == CLASS_WARRIOR && noTalentPoints;
+    // Custom: HC10 profile class
+    bool const firstDeathKnightPoint = PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT && noTalentPoints;
+    bool const firstRoguePoint = PlayerbotAI::BotClass(bot) == CLASS_ROGUE && noTalentPoints;
+    bool const firstWarriorPoint = PlayerbotAI::BotClass(bot) == CLASS_WARRIOR && noTalentPoints;
 
     PlayerbotFactory factory(bot, bot->GetLevel());
     uint32 const specIndex = factory.InitTalentsTree(true, true, isRandomBot);
@@ -101,6 +105,10 @@ void AutoMaintenanceOnLevelupAction::LearnSpells(std::ostringstream* out)
     BroadcastHelper::BroadcastLevelup(botAI, bot);
     if (sPlayerbotAIConfig.AutoLearnTrainerSpells && sRandomPlayerbotMgr.IsRandomBot(bot))
         LearnTrainerSpells(out);
+    // Custom: Classless Hero HC10 - an addclass Hero bot has no class trainer (core refuses a Hero at every one), so
+    // it learns its profile kit up to the new level here; a stock addclass bot still goes to its trainer
+    else if (sPlayerbotAIConfig.AutoLearnTrainerSpells && Hero::IsHero(bot))
+        PlayerbotFactory(bot, bot->GetLevel()).InitClassSpells();
 
     if (sPlayerbotAIConfig.AutoLearnQuestSpells && sRandomPlayerbotMgr.IsRandomBot(bot))
         LearnQuestSpells(out);
@@ -117,6 +125,11 @@ void AutoMaintenanceOnLevelupAction::LearnTrainerSpells(std::ostringstream* /*ou
 
 void AutoMaintenanceOnLevelupAction::LearnQuestSpells(std::ostringstream* out)
 {
+    // Custom: Classless Hero HC10 - a Hero passes every class's class quests (HC8), so this would teach a Hero bot the
+    // quest spells of every class; its kit comes from the Hero ability learn instead
+    if (Hero::IsHero(bot))
+        return;
+
     ObjectMgr::QuestMap const& questTemplates = sObjectMgr->GetQuestTemplates();
     for (ObjectMgr::QuestMap::const_iterator i = questTemplates.begin(); i != questTemplates.end(); ++i)
     {

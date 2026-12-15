@@ -175,7 +175,7 @@ ClassRoleChoice FindClassRoleChoice(PlayerbotAI* botAI, uint32 mapId, ClassRole 
     {
         Player* member = ref->GetSource();
         if (!member || member->GetMapId() != mapId || !member->IsAlive() ||
-            member->getClass() != role.playerClass)
+            PlayerbotAI::BotClass(member) != role.playerClass)  // Custom: HC10 profile class
         {
             continue;
         }
@@ -732,7 +732,8 @@ Player* GetNearestPlayerInRadius(Player* bot, float radius)
 
 bool IsDpsCooldownAction(Player* bot, Action* action)
 {
-    if (bot->getClass() == CLASS_SHAMAN && // Before dps gate to capture Resto
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(bot) == CLASS_SHAMAN && // Before dps gate to capture Resto
         (dynamic_cast<CastBloodlustAction*>(action) || dynamic_cast<CastHeroismAction*>(action)))
     {
         return true;
@@ -749,7 +750,7 @@ bool IsDpsCooldownAction(Player* bot, Action* action)
         return true;
 
     bool isClassCooldown = false;
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_DEATH_KNIGHT:
         {
@@ -842,7 +843,7 @@ bool IsTauntAction(Player* bot, Action* action)
     if (!PlayerbotAI::IsTank(bot))
         return false;
 
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_DEATH_KNIGHT:
         {
@@ -874,7 +875,7 @@ bool IsAoeThreatAction(Player* bot, Action* action)
     if (!PlayerbotAI::IsTank(bot))
         return false;
 
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_DEATH_KNIGHT:
         {
@@ -919,7 +920,8 @@ bool IsDpsHoldCandidate(Player* bot, Action* action)
 
 float GetDpsHoldValue(Player* bot, Action* action)
 {
-    if (bot->getClass() == CLASS_SHAMAN && dynamic_cast<CastTotemAction*>(action))
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(bot) == CLASS_SHAMAN && dynamic_cast<CastTotemAction*>(action))
         return 0.0f;
 
     bool const castOnRaidSpell = dynamic_cast<CastBuffSpellAction*>(action) ||
@@ -1284,7 +1286,7 @@ uint32 GetSelfImmunitySpell(Player* bot)
     constexpr uint32 SPELL_DIVINE_SHIELD = 642;
     constexpr uint32 SPELL_CLOAK_OF_SHADOWS = 31224;
 
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_MAGE:
             return SPELL_ICE_BLOCK;

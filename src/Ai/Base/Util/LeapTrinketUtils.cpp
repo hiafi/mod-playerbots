@@ -64,8 +64,9 @@ Trinket Find(Player* bot)
 
 bool IsAgilityMeleeDps(Player* bot)
 {
-    return IsLeapClass(bot->getClass()) && PlayerbotAI::IsDps(bot, true) && PlayerbotAI::IsMelee(bot, true) &&
-           !PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsHeal(bot);
+    // Custom: HC10 profile class
+    return IsLeapClass(PlayerbotAI::BotClass(bot)) && PlayerbotAI::IsDps(bot, true) &&
+           PlayerbotAI::IsMelee(bot, true) && !PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsHeal(bot);
 }
 
 bool IsPathShort(Player* bot, Unit* target)

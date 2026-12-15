@@ -298,7 +298,8 @@ ItemUsage ItemUsageValue::QueryItemUsageForEquip(ItemTemplate const* itemProto, 
     calculator.SetOverflowPenalty(false);
 
     // Apply PvP weights if the bot is specced for PvP
-    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass());
+    // Custom: HC10 profile class
+    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), PlayerbotAI::BotClass(bot));
     if (isPvp)
         calculator.SetPvpSpec(true);
 
@@ -307,10 +308,11 @@ ItemUsage ItemUsageValue::QueryItemUsageForEquip(ItemTemplate const* itemProto, 
     if (itemScore)
         shouldEquip = true;
 
-    if (itemProto->Class == ITEM_CLASS_WEAPON && !sRandomItemMgr.CanEquipWeapon(itemProto, bot->getClass()))
+    // Custom: HC10 profile class
+    if (itemProto->Class == ITEM_CLASS_WEAPON && !sRandomItemMgr.CanEquipWeapon(itemProto, PlayerbotAI::BotClass(bot)))
         shouldEquip = false;
     if (itemProto->Class == ITEM_CLASS_ARMOR &&
-        !sRandomItemMgr.CanEquipArmor(itemProto, bot->getClass(), bot->GetLevel()))
+        !sRandomItemMgr.CanEquipArmor(itemProto, PlayerbotAI::BotClass(bot), bot->GetLevel()))
         shouldEquip = false;
 
     uint8 possibleSlots = 1;
@@ -383,11 +385,13 @@ ItemUsage ItemUsageValue::QueryItemUsageForEquip(ItemTemplate const* itemProto, 
         }
 
         bool existingShouldEquip = true;
-        if (oldItemProto->Class == ITEM_CLASS_WEAPON && !sRandomItemMgr.CanEquipWeapon(oldItemProto, bot->getClass()))
+        // Custom: HC10 profile class
+        if (oldItemProto->Class == ITEM_CLASS_WEAPON &&
+            !sRandomItemMgr.CanEquipWeapon(oldItemProto, PlayerbotAI::BotClass(bot)))
             existingShouldEquip = false;
 
         if (oldItemProto->Class == ITEM_CLASS_ARMOR &&
-            !sRandomItemMgr.CanEquipArmor(oldItemProto, bot->getClass(), bot->GetLevel()))
+            !sRandomItemMgr.CanEquipArmor(oldItemProto, PlayerbotAI::BotClass(bot), bot->GetLevel()))
             existingShouldEquip = false;
 
         // uint32 oldItemPower = sRandomItemMgr.GetLiveStatWeight(bot, oldItemProto->ItemId);
@@ -451,7 +455,8 @@ ItemUsage ItemUsageValue::QueryItemUsageForAmmo(ItemTemplate const* proto)
     if (!PlayerbotAI::NeedsAmmo(bot))
         return ITEM_USAGE_NONE;
 
-    if (bot->getClass() != CLASS_HUNTER && bot->getClass() != CLASS_ROGUE && bot->getClass() != CLASS_WARRIOR)
+    uint8 const botClass = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
+    if (botClass != CLASS_HUNTER && botClass != CLASS_ROGUE && botClass != CLASS_WARRIOR)
         return ITEM_USAGE_NONE;
 
     Item* rangedWeapon = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED);
@@ -475,7 +480,8 @@ ItemUsage ItemUsageValue::QueryItemUsageForAmmo(ItemTemplate const* proto)
     if (proto->SubClass == requiredSubClass)
     {
         float ammoCount = BetterStacks(proto, "ammo");
-        float requiredAmmo = (bot->getClass() == CLASS_HUNTER) ? 8 : 2; // Hunters get 8 stacks, others 2
+        // Custom: HC10 profile class
+        float requiredAmmo = (PlayerbotAI::BotClass(bot) == CLASS_HUNTER) ? 8 : 2; // Hunters get 8 stacks, others 2
         uint32 currentAmmoId = bot->GetUInt32Value(PLAYER_AMMO_ID);
 
         // Check if the bot has an ammo type assigned
@@ -526,7 +532,7 @@ ParsedItemUsage ItemUsageValue::GetItemIdFromQualifier()
 
 ItemUsage ItemUsageValue::QueryItemUsageForQuiver(ItemTemplate const* proto)
 {
-    if (bot->getClass() != CLASS_HUNTER)
+    if (PlayerbotAI::BotClass(bot) != CLASS_HUNTER)  // Custom: HC10 profile class
         return ITEM_USAGE_NONE;
 
     Item* ranged = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED);

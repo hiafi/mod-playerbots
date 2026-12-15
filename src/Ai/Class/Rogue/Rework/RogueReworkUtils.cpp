@@ -89,7 +89,7 @@ bool IsCombatBuild(Player* bot) { return bot && AiFactory::GetPlayerSpecTab(bot)
 
 bool IsBotTankBuild(Player* bot)
 {
-    if (!bot || bot->getClass() != CLASS_ROGUE)
+    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_ROGUE)  // Custom: HC10 profile class
         return false;
 
     // The build alone: the two talents or the stored slot, then the Combat tab. Enforcer Stance is no clause for a bot:
@@ -109,7 +109,7 @@ bool IsBotTankBuild(Player* bot)
 
 bool IsTankBuild(Player* player)
 {
-    if (!player || player->getClass() != CLASS_ROGUE)
+    if (!player || PlayerbotAI::BotClass(player) != CLASS_ROGUE)  // Custom: HC10 profile class
         return false;
 
     // A human: Enforcer Stance only, the explicit opt-in. Never by talents: Riposte is also a DPS's solo button, and a
@@ -146,7 +146,7 @@ bool CanInsult(Player* bot, Unit* target)
 
 uint32 PremadeSlot(Player* bot)
 {
-    if (!bot || bot->getClass() != CLASS_ROGUE)
+    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_ROGUE)  // Custom: HC10 profile class
         return NO_PREMADE_SLOT;
 
     // The stored value is the premade slot + 1; only a slot with a premade name counts (a stale value from before the

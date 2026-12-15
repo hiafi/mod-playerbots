@@ -10,6 +10,7 @@
 #include "HealthUtils.h"
 #include "Pet.h"
 #include "Player.h"
+#include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "ServerFacade.h"
 
@@ -47,7 +48,8 @@ bool IsDeadValue::Calculate()
 
 bool PetIsDeadValue::Calculate()
 {
-    if ((bot->GetLevel() < 10 && bot->getClass() == CLASS_HUNTER) || bot->IsMounted())
+    // Custom: HC10 profile class
+    if ((bot->GetLevel() < 10 && PlayerbotAI::BotClass(bot) == CLASS_HUNTER) || bot->IsMounted())
     {
         return false;
     }

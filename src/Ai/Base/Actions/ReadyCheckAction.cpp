@@ -101,7 +101,7 @@ public:
     bool Check(PlayerbotAI* botAI, AiObjectContext* /*context*/) override
     {
         Player* bot = botAI->GetBot();
-        if (bot->getClass() == CLASS_HUNTER)
+        if (PlayerbotAI::BotClass(bot) == CLASS_HUNTER)  // Custom: HC10 profile class
         {
             if (PlayerbotAI::NeedsAmmo(bot) && !bot->GetUInt32Value(PLAYER_AMMO_ID))
             {

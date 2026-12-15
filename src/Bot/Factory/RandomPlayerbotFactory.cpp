@@ -10,6 +10,9 @@
 #include "ArenaTeamMgr.h"
 #include "CharacterCache.h"
 #include "DBCStores.h"
+#include "HeroMechanics.h"
+#include "HeroProfileStore.h"
+#include "HunterMechanics.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "DatabaseEnv.h"
@@ -559,6 +562,10 @@ void RandomPlayerbotFactory::CreateRandomBots()
         // Clean up orphaned entries in playerbots_guild_tasks
         PlayerbotsDatabase.DirectExecute("DELETE FROM playerbots_guild_tasks WHERE owner NOT IN (SELECT guid FROM " + characterDBName + ".characters)");
 
+        // Custom: Classless Hero HC10 - the Hero bot profiles of the characters deleted above (guids are reused)
+        PlayerbotsDatabase.DirectExecute("DELETE FROM playerbots_hero_profile WHERE guid NOT IN (SELECT guid FROM " +
+            characterDBName + ".characters)");
+
         // Clean up orphaned entries in playerbots_db_store (explicit id list, no cross-database subquery)
         PlayerbotsDatabase.DirectExecute("DELETE FROM playerbots_db_store WHERE guid NOT IN (SELECT guid FROM " + characterDBName + ".characters WHERE account NOT IN (" + botAccountIds + "))");
 
@@ -709,6 +716,9 @@ void RandomPlayerbotFactory::CreateRandomBots()
     int bot_creation = 0;
     timer = getMSTime();
     bool nameCached = false;
+    // Custom: Classless Hero HC10 (72A, 73B) - on Classless each stock class slot below becomes a Hero (class 10) bot
+    // that plays that class (its profile), of any race a Hero may be
+    bool const classless = Hunter::IsClasslessRealm();
     for (uint32 accountNumber = 0; accountNumber < totalAccountCount; ++accountNumber)
     {
         std::ostringstream out;
@@ -778,7 +788,13 @@ void RandomPlayerbotFactory::CreateRandomBots()
             if ((1 << (cls - 1)) & sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_CLASSMASK))
                 continue;
 
-            Player* playerBot = factory.CreateRandomBot(session, cls, nameCache);
+            // Custom: Classless Hero HC10 - a Death Knight profile follows the stock Death Knight rule, which
+            // IsValidRaceClassCombination applies to a stock bot
+            if (classless && cls == CLASS_DEATH_KNIGHT && !DeathKnightsAllowed(sWorld->getIntConfig(CONFIG_EXPANSION)))
+                continue;
+
+            // Custom: Classless Hero HC10
+            Player* playerBot = factory.CreateRandomBot(session, classless ? Hero::CLASS_HERO : cls, nameCache);
             if (!playerBot)
             {
                 LOG_ERROR("playerbots", "Fail to create character for account {}", accountId);
@@ -786,6 +802,9 @@ void RandomPlayerbotFactory::CreateRandomBots()
             }
 
             playerBot->SaveToDB(true, false);
+            // Custom: Classless Hero HC10 - by guid, so the row outlives the Player object deleted below
+            if (classless)
+                HeroProfileStore::Instance().Set(playerBot->GetGUID().GetCounter(), cls);
             sCharacterCache->AddCharacterCacheEntry(playerBot->GetGUID(), accountId, playerBot->GetName(),
                                                     playerBot->getGender(), playerBot->getRace(),
                                                     playerBot->getClass(), playerBot->GetLevel());
@@ -803,6 +822,9 @@ void RandomPlayerbotFactory::CreateRandomBots()
         {
             std::this_thread::sleep_for(1s);
         }
+        // Custom: Classless Hero HC10 - and their Hero profiles
+        while (classless && PlayerbotsDatabase.QueueSize())
+            std::this_thread::sleep_for(1s);
         LOG_INFO("playerbots", ">> {} Characters loaded into database in {} ms", bot_creation, GetMSTimeDiffToNow(timer));
     }
 

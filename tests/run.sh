@@ -27,13 +27,15 @@ else
 fi
 
 # Core headers as -isystem: -Werror is for this module's code
-includes=(-I "$root/src/Ai/Base/Util" -I "$root/src/Ai/Raid/ZG" -I "$here" -isystem "$core/src/common"
-  -isystem "$core/src/server/shared" -isystem "$core/src/server/shared/DataStores" -isystem "$core/src/common/Utilities")
+includes=(-I "$root/src/Ai/Base/Util" -I "$root/src/Ai/Raid/ZG" -I "$root/src/Bot" -I "$here"
+  -isystem "$core/src/common" -isystem "$core/src/server/shared" -isystem "$core/src/server/shared/DataStores"
+  -isystem "$core/src/common/Utilities" -isystem "$core/src/server/game/Entities/Unit")
 
 tests=(
   leap_trinket_rules_test
   heal_read_rules_test
   zg_poisonous_blood_test
+  hero_profile_rules_test
 )
 
 status=0

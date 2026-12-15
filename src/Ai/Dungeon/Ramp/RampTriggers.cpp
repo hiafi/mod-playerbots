@@ -77,7 +77,7 @@ bool VazrudenBossIsActiveTrigger::IsActive()
 
 bool NazanBossTremorTotemTrigger::IsActive()
 {
-    if (bot->getClass() != CLASS_SHAMAN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN)  // Custom: HC10 profile class
         return false;
 
     Unit* nazan = FindThreatTarget(bot, "nazan");
@@ -93,7 +93,7 @@ bool NazanBossTremorTotemTrigger::IsActive()
 
 bool NazanBossFireResistanceTotemTrigger::IsActive()
 {
-    if (bot->getClass() != CLASS_SHAMAN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN)  // Custom: HC10 profile class
         return false;
 
     Unit* nazan = FindThreatTarget(bot, "nazan");
@@ -105,7 +105,7 @@ bool NazanBossFireResistanceTotemTrigger::IsActive()
 
 bool NazanBossFireResistanceAuraTrigger::IsActive()
 {
-    if (bot->getClass() != CLASS_PALADIN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_PALADIN)  // Custom: HC10 profile class
         return false;
 
     Unit* nazan = FindThreatTarget(bot, "nazan");

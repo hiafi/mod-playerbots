@@ -121,7 +121,7 @@ public:
             return;
         }
 
-        std::string const classKey = ClassKey(bot->getClass());
+        std::string const classKey = ClassKey(PlayerbotAI::BotClass(bot));  // Custom: HC10 profile class
         std::vector<std::string> errors;
         uint32 bound = 0;
         for (auto const& entry : snapshot->strategies)

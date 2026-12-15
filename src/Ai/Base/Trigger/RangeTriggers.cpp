@@ -57,7 +57,7 @@ bool EnemyTooCloseForAutoShotTrigger::IsActive()
         return false;
 
     // hunter move away after casting immolation/explosive trap
-    bool trapToCast = bot->getClass() == CLASS_HUNTER;
+    bool trapToCast = PlayerbotAI::BotClass(bot) == CLASS_HUNTER;  // Custom: HC10 profile class
     uint32 spellId = AI_VALUE2(uint32, "spell id", "immolation trap");
     if (!spellId)
         trapToCast = false;

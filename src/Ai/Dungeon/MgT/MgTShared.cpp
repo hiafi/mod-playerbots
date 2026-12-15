@@ -1296,7 +1296,7 @@ void ClampIntoRoom(float& x, float& y)
 
 bool ShouldHoldTremorTotem(Player* bot)
 {
-    if (bot->getClass() != CLASS_SHAMAN || !bot->HasSpell(SPELL_TREMOR_TOTEM))
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN || !bot->HasSpell(SPELL_TREMOR_TOTEM))  // Custom: HC10 profile class
         return false;
 
     return RetinueEngaged(bot);

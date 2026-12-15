@@ -18,6 +18,9 @@
 #include "DeathKnightReworkUtils.h"
 #include "DruidReworkUtils.h"
 #include "GuildMgr.h"
+#include "HeroAbilities.h"
+#include "HeroMechanics.h"
+#include "HeroProfileStore.h"
 #include "InventoryAction.h"
 #include "Item.h"
 #include "ItemPackets.h"
@@ -236,6 +239,23 @@ bool HasCreatureSpawnRow(uint32 entry)
 
     return spawnedEntries.find(entry) != spawnedEntries.end();
 }
+
+// Custom: Classless Hero HC10 - the stock class a Hero (class 10) bot plays, 0 for every other bot
+uint8 HeroBotProfile(Player const* bot)
+{
+    return Hero::IsHeroClass(bot->getClass()) ? HeroProfileStore::Instance().Get(bot->GetGUID().GetCounter()) : 0;
+}
+
+// Custom: Classless Hero HC10 - a Hero bot starts with its profile class's outfit (a mage profile wants its staff),
+// or the Hero's own when its race has none for that class
+CharStartOutfitEntry const* GetStartOutfit(Player const* bot)
+{
+    if (uint8 const profile = HeroBotProfile(bot))
+        if (CharStartOutfitEntry const* entry = GetCharStartOutfitEntry(bot->getRace(), profile, bot->getGender()))
+            return entry;
+
+    return GetCharStartOutfitEntry(bot->getRace(), bot->getClass(), bot->getGender());
+}
 }
 
 bool PlayerbotFactory::IsPrimaryTradeSkill(uint16 skillId)
@@ -427,7 +447,7 @@ std::vector<PlayerbotFactory::WeightedProfessionPair> PlayerbotFactory::GetClass
 {
     // Crafting rework: every bot gets all three gathering skills for free, so the pairs are two crafting
     // professions. Weights per class add up to 100.
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_WARRIOR:
             return {{SKILL_BLACKSMITHING, SKILL_ENGINEERING, 30},
@@ -1049,6 +1069,10 @@ void PlayerbotFactory::Randomize(bool incremental)
     pmo = sPerfMonitor.start(PERF_MON_RNDBOT, "PlayerbotFactory_Spells2");
     LOG_DEBUG("playerbots", "Initializing spells (step 2)...");
     InitAvailableSpells();
+    // Custom: Classless Hero HC10 - kit rows that need a talent spell learned just above (spell_required, such as
+    // 25899 Greater Blessing of Sanctuary needing talent 20911); hero_ability has no ranks
+    if (Hero::IsHero(bot))
+        InitClassSpells();
     if (pmo)
         pmo->finish();
 
@@ -1243,6 +1267,10 @@ void PlayerbotFactory::Refresh()
         bot->GetLevel() < sPlayerbotAIConfig.EquipAndSpecPersistenceLevel)
     {
         InitTalentsTree(true, true, true);
+        // Custom: Classless Hero HC10 - kit rows that need a talent spell learned just above (spell_required, such as
+        // 25899 needing talent 20911)
+        if (Hero::IsHero(bot))
+            InitClassSpells();
     }
     if (bot->GetLevel() >= sPlayerbotAIConfig.MinEnchantingBotLevel)
         ApplyEnchantAndGemsNew();
@@ -1260,7 +1288,7 @@ void PlayerbotFactory::InitConsumables()
     uint8 specTab = AiFactory::GetPlayerSpecTab(bot);
     std::vector<std::pair<uint32, uint32>> items;
 
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
         {
@@ -1641,7 +1669,7 @@ void PlayerbotFactory::InitPet()
 
     if (!pet)
     {
-        if (bot->getClass() != CLASS_HUNTER || bot->GetLevel() < 10)
+        if (PlayerbotAI::BotClass(bot) != CLASS_HUNTER || bot->GetLevel() < 10)  // Custom: HC10 profile class
             return;
 
         Map* map = bot->GetMap();
@@ -1800,8 +1828,10 @@ void PlayerbotFactory::ClearSkills()
 
 void PlayerbotFactory::ClearEverything()
 {
-    bot->GiveLevel(bot->getClass() == CLASS_DEATH_KNIGHT ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL)
-                                                         : sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL));
+    // Custom: HC10 profile class
+    bot->GiveLevel(PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT
+                       ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL)
+                       : sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL));
     bot->SetUInt32Value(PLAYER_XP, 0);
     LOG_INFO("playerbots", "Resetting player...");
     bot->resetTalents(true);
@@ -1857,7 +1887,7 @@ void PlayerbotFactory::ResetQuests()
 uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_template /*true*/, bool reset /*false*/)
 {
     uint32 specTab;
-    uint8 cls = bot->getClass();
+    uint8 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     std::map<uint8, uint32> tabs = AiFactory::GetPlayerSpecTabs(bot);
     uint32 total_tabs = tabs[0] + tabs[1] + tabs[2];
     // Rework: a Death Knight keeps its premade slot (6.0 / 6.1 the Blood builds, 6.2 / 6.3 the Frost ones) at any
@@ -1899,15 +1929,16 @@ uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_temp
         if (ai::shaman_rework::IsTankBuild(bot))
             specTab = ai::shaman_rework::ENH_TANK_SPEC_SLOT;
         // Rework: Bestial Fury keeps the bear DPS link (slot 7) at any level
-        else if (bot->getClass() == CLASS_DRUID && specTab == DRUID_TAB_FERAL && ai::druid_rework::IsBearDpsBuild(bot))
+        else if (PlayerbotAI::BotClass(bot) == CLASS_DRUID && specTab == DRUID_TAB_FERAL &&
+                 ai::druid_rework::IsBearDpsBuild(bot))
             specTab = 7;
         // Rework: a bot on the shockadin link (a Holy column-3 talent, taken at level 10) keeps it at any level; the
         // Holy tab alone would top it up from the healer link (slot 0). Any rank counts here, not the stricter
         // IsShockadinBuild: the talents read here are the previous level's
-        else if (bot->getClass() == CLASS_PALADIN && specTab == PALADIN_TAB_HOLY &&
+        else if (PlayerbotAI::BotClass(bot) == CLASS_PALADIN && specTab == PALADIN_TAB_HOLY &&
                  ai::paladin_rework::HasShockadinTalents(bot))
             specTab = ai::paladin_rework::SHOCKADIN_SPEC_SLOT;
-        else if (bot->getClass() == CLASS_DRUID && specTab == DRUID_TAB_FERAL && bot->GetLevel() >= 20)
+        else if (PlayerbotAI::BotClass(bot) == CLASS_DRUID && specTab == DRUID_TAB_FERAL && bot->GetLevel() >= 20)
         {
             // Rework: a bear is the build with Elder Hide, not Thick Hide
             bool isCat = !ai::druid_rework::IsBearBuild(bot);
@@ -2000,9 +2031,9 @@ void PlayerbotFactory::InitTalentsBySpecNo(Player* bot, int specNo, bool reset)
     {
         bot->resetTalents(true);
     }
-    uint32 cls = bot->getClass();
+    uint32 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     int startLevel = bot->GetLevel();
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     std::unordered_map<uint32, std::vector<TalentEntry const*>> spells_row;
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
@@ -2093,7 +2124,7 @@ void PlayerbotFactory::InitTalentsByParsedSpecLink(Player* bot, std::vector<std:
     {
         bot->resetTalents(true);
     }
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     std::unordered_map<uint32, std::vector<TalentEntry const*>> spells_row;
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
@@ -2238,7 +2269,7 @@ bool PlayerbotFactory::CanEquipArmor(ItemTemplate const* proto)
 
 bool PlayerbotFactory::CheckItemStats(uint8 sp, uint8 ap, uint8 tank)
 {
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
         case CLASS_MAGE:
@@ -2301,7 +2332,7 @@ void PlayerbotFactory::AddItemStats(uint32 mod, uint8& sp, uint8& ap, uint8& tan
 
 bool PlayerbotFactory::CanEquipWeapon(ItemTemplate const* proto)
 {
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             if (proto->SubClass != ITEM_SUBCLASS_WEAPON_STAFF && proto->SubClass != ITEM_SUBCLASS_WEAPON_WAND &&
@@ -2542,7 +2573,7 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
     if (level < 5)
     {
         // original items
-        if (CharStartOutfitEntry const* oEntry = GetCharStartOutfitEntry(bot->getRace(), bot->getClass(), bot->getGender()))
+        if (CharStartOutfitEntry const* oEntry = GetStartOutfit(bot))  // Custom: HC10 profile class
         {
             for (int j = 0; j < MAX_OUTFIT_ITEMS; ++j)
             {
@@ -2586,9 +2617,12 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
     uint32 blevel = bot->GetLevel();
     int32 delta = std::min(blevel, 10u);
 
-    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass());
+    // Custom: HC10 profile class
+    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), PlayerbotAI::BotClass(bot));
     // Rework: a Warrior who is not Protection holds weapons only (the tab test AiFactory uses for "prot")
-    bool const warriorWeaponsOnly = bot->getClass() == CLASS_WARRIOR && !ai::warrior_rework::IsProtBuild(bot);
+    // Custom: HC10 profile class
+    bool const warriorWeaponsOnly =
+        PlayerbotAI::BotClass(bot) == CLASS_WARRIOR && !ai::warrior_rework::IsProtBuild(bot);
 
     StatsWeightCalculator calculator(bot);
     if (isPvp)
@@ -2769,7 +2803,8 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
                         if (proto->Class == ITEM_CLASS_WEAPON && !CanEquipWeapon(proto))
                             continue;
 
-                        if (slot == EQUIPMENT_SLOT_OFFHAND && bot->getClass() == CLASS_ROGUE &&
+                        // Custom: HC10 profile class
+                        if (slot == EQUIPMENT_SLOT_OFFHAND && PlayerbotAI::BotClass(bot) == CLASS_ROGUE &&
                             proto->Class != ITEM_CLASS_WEAPON)
                             continue;
 
@@ -2807,7 +2842,8 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
 
             if (cur_score > 0.0f && proto && proto->Class == ITEM_CLASS_ARMOR && sPlayerbotAIConfig.PreferClassArmorType)
             {
-                uint8 preferredArmorType = GetPreferredArmorType(bot->getClass());
+                // Custom: HC10 profile class
+                uint8 preferredArmorType = GetPreferredArmorType(PlayerbotAI::BotClass(bot));
                 if (preferredArmorType != 0 && proto->SubClass == preferredArmorType)
                     cur_score *= 3.0f;  // 3x multiplier for preferred armor type
             }
@@ -2928,7 +2964,8 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
 
                 if (cur_score > 0.0f && proto && proto->Class == ITEM_CLASS_ARMOR && sPlayerbotAIConfig.PreferClassArmorType)
                 {
-                    uint8 preferredArmorType = GetPreferredArmorType(bot->getClass());
+                    // Custom: HC10 profile class
+                    uint8 preferredArmorType = GetPreferredArmorType(PlayerbotAI::BotClass(bot));
                     if (preferredArmorType != 0 && proto->SubClass == preferredArmorType)
                         cur_score *= 3.0f;  // 3x multiplier for preferred armor type
                 }
@@ -3606,12 +3643,20 @@ void PlayerbotFactory::InitSkills()
     if (bot->GetLevel() >= sPlayerbotAIConfig.UseFastFlyMountAtMinLevel)
         bot->learnSpell(34091);
 
+    // Custom: Classless Hero HC10 - core owns a Hero's armor, shield, weapon and Dual Wield skills (6A, 28A): give back
+    // the login grants Randomize's ClearSpells took, and skip the class's armor and Dual Wield writes below. The
+    // weapon skill values still follow the profile class. The DK case's EnsureDualWield keys on the true class, so it
+    // never writes Dual Wield for a Hero either.
+    bool const hero = Hero::IsHero(bot);
+    if (hero)
+        Hero::GrantLoginProficiencies(bot);
+
     // Plate/Mail are granted from level 1 (the server grants them on login; dungeon-prereqs S1), not at 40
     uint32 skillLevel = 1;
     uint32 dualWieldLevel = bot->GetLevel() < 20 ? 0 : 1;
     SetRandomSkill(SKILL_DEFENSE);
     SetRandomSkill(SKILL_UNARMED);
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_DRUID:
             SetRandomSkill(SKILL_MACES);
@@ -3638,6 +3683,7 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_THROWN);
             // Rework: Dual Wield (674) is a level 10 spell; the level 20 gate above must not take the skill (and with
             // it the spell) from a 10-19 warrior
+            if (!hero)  // Custom: Classless Hero HC10
             {
                 uint32 const warriorDualWield = bot->GetLevel() < 10 ? 0 : 1;
                 bot->SetSkill(SKILL_DUAL_WIELD, 0, warriorDualWield, warriorDualWield);
@@ -3653,7 +3699,8 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_2H_MACES);
             SetRandomSkill(SKILL_2H_AXES);
             SetRandomSkill(SKILL_POLEARMS);
-            bot->SetSkill(SKILL_PLATE_MAIL, 0, skillLevel, skillLevel);
+            if (!hero)  // Custom: Classless Hero HC10
+                bot->SetSkill(SKILL_PLATE_MAIL, 0, skillLevel, skillLevel);
             break;
         case CLASS_PRIEST:
             SetRandomSkill(SKILL_MACES);
@@ -3669,7 +3716,8 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_2H_AXES);
             SetRandomSkill(SKILL_DAGGERS);
             SetRandomSkill(SKILL_FIST_WEAPONS);
-            bot->SetSkill(SKILL_MAIL, 0, skillLevel, skillLevel);
+            if (!hero)  // Custom: Classless Hero HC10
+                bot->SetSkill(SKILL_MAIL, 0, skillLevel, skillLevel);
             break;
         case CLASS_MAGE:
             SetRandomSkill(SKILL_SWORDS);
@@ -3696,9 +3744,12 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_POLEARMS);
             SetRandomSkill(SKILL_FIST_WEAPONS);
             SetRandomSkill(SKILL_THROWN);
-            bot->SetSkill(SKILL_DUAL_WIELD, 0, dualWieldLevel, dualWieldLevel);
-            bot->SetSkill(SKILL_MAIL, 0, skillLevel, skillLevel);
-            bot->SetCanDualWield(dualWieldLevel);
+            if (!hero)  // Custom: Classless Hero HC10
+            {
+                bot->SetSkill(SKILL_DUAL_WIELD, 0, dualWieldLevel, dualWieldLevel);
+                bot->SetSkill(SKILL_MAIL, 0, skillLevel, skillLevel);
+                bot->SetCanDualWield(dualWieldLevel);
+            }
             break;
         case CLASS_ROGUE:
             SetRandomSkill(SKILL_SWORDS);
@@ -3711,8 +3762,11 @@ void PlayerbotFactory::InitSkills()
             SetRandomSkill(SKILL_FIST_WEAPONS);
             SetRandomSkill(SKILL_THROWN);
             SetRandomSkill(SKILL_LOCKPICKING);
-            bot->SetSkill(SKILL_DUAL_WIELD, 0, 1, 1);
-            bot->SetCanDualWield(true);
+            if (!hero)  // Custom: Classless Hero HC10
+            {
+                bot->SetSkill(SKILL_DUAL_WIELD, 0, 1, 1);
+                bot->SetCanDualWield(true);
+            }
             break;
         case CLASS_DEATH_KNIGHT:
             SetRandomSkill(SKILL_SWORDS);
@@ -3851,6 +3905,19 @@ void PlayerbotFactory::InitAvailableSpells()
 
 void PlayerbotFactory::InitClassSpells()
 {
+    // Custom: Classless Hero HC10 - a Hero bot's kit is its profile class's hero_ability rows up to its level and
+    // race, learned like the selector learns them (no trainer, no learnSpell list; 8071 Stoneskin Totem has no row).
+    // The call ends with the Hero line sync, which also restores the system spells (rune haste).
+    if (Hero::IsHero(bot))
+    {
+        if (uint8 const profile = HeroBotProfile(bot))
+            Hero::Abilities::LearnAllAvailable(bot, profile);
+        else
+            LOG_ERROR("playerbots", "Hero bot {} has no profile class; no class spells learned", bot->GetName());
+
+        return;
+    }
+
     int32_t level = bot->GetLevel();
     switch (bot->getClass())
     {
@@ -3958,7 +4025,7 @@ void PlayerbotFactory::InitSpecialSpells()
 
 void PlayerbotFactory::InitTalents(uint32 specNo)
 {
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     std::map<uint32, std::vector<TalentEntry const*>> spells;
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
@@ -4019,10 +4086,10 @@ void PlayerbotFactory::InitTalentsByTemplate(uint32 specTab)
     // {
     //     return;
     // }
-    uint32 cls = bot->getClass();
+    uint32 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     int startLevel = bot->GetLevel();
     uint32 specIndex = sPlayerbotAIConfig.RandomClassSpecIndex[cls][specTab];
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     std::unordered_map<uint32, std::vector<TalentEntry const*>> spells_row;
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
@@ -4269,7 +4336,7 @@ void PlayerbotFactory::InitAmmo()
     if (!PlayerbotAI::NeedsAmmo(bot))
         return;
 
-    uint8 const botClass = bot->getClass();
+    uint8 const botClass = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     if (botClass != CLASS_HUNTER && botClass != CLASS_ROGUE && botClass != CLASS_WARRIOR)
         return;
 
@@ -4689,7 +4756,7 @@ static void AddGroupBuffReagents(Player* bot, std::vector<std::pair<uint32, uint
 void PlayerbotFactory::InitReagents()
 {
     std::vector<std::pair<uint32, uint32>> items;
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_DEATH_KNIGHT:
         if (level >= 56)
@@ -4915,7 +4982,8 @@ void PlayerbotFactory::InitGlyphs(bool increment)
 
     // Playerbots.BotGlyphs = 0: bots carry no glyphs. Strip whatever is there and never pick any, ahead of the
     // custom_glyphs early-out below so a hand-set glyph is removed too.
-    if (!sPlayerbotAIConfig.BotGlyphs)
+    // Custom: Classless Hero HC10 - a Hero never has glyphs (14A)
+    if (!sPlayerbotAIConfig.BotGlyphs || Hero::IsHero(bot))
     {
         StripGlyphs(bot);
         bot->SendTalentsInfoData(false);

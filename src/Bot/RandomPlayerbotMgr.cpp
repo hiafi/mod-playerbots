@@ -20,8 +20,10 @@
 #include "FleeManager.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
+#include "HeroMechanics.h"
 #include "JsonUtils.h"
 #include "LFGMgr.h"
+#include "HunterMechanics.h"
 #include "MapMgr.h"
 #include "NewRpgInfo.h"
 #include "NewRpgStrategy.h"
@@ -752,7 +754,7 @@ uint32 RandomPlayerbotMgr::AddRandomBots()
                 CharacterInfo info;
                 info.guid = fields[0].Get<uint32>();
                 info.rRace = fields[3].Get<uint8>();
-                info.rClass = fields[4].Get<uint8>();
+                info.rClass = PlayerbotAI::BotClassByGuid(info.guid, fields[4].Get<uint8>());  // Custom: HC10
                 info.accountId = accountId;
                 allCharacters.push_back(info);
             } while (result->NextRow());
@@ -1935,9 +1937,11 @@ void RandomPlayerbotMgr::PrepareAddclassCache()
 
     for (uint32 accountId : addClassTypeAccounts)
     {
+        // Custom: Classless Hero HC10 - on Classless class 10 is read too, and each Hero bot is filed under its
+        // profile class (a Hero with no profile is never a bot, so it is left out)
         for (uint8 claz = CLASS_WARRIOR; claz <= CLASS_DRUID; claz++)
         {
-            if (claz == 10)
+            if (Hero::IsHeroClass(claz) && !Hunter::IsClasslessRealm())
                 continue;
 
             QueryResult results = CharacterDatabase.Query(
@@ -1953,7 +1957,11 @@ void RandomPlayerbotMgr::PrepareAddclassCache()
                     ObjectGuid guid = ObjectGuid(HighGuid::Player, fields[0].Get<uint32>());
                     uint32 race = fields[1].Get<uint32>();
                     bool isAlliance = race == 1 || race == 3 || race == 4 || race == 7 || race == 11;
-                    addclassCache[GetTeamClassIdx(isAlliance, claz)].insert(guid);
+                    uint8 const botClass = PlayerbotAI::BotClassByGuid(guid.GetCounter(), claz);
+                    if (Hero::IsHeroClass(botClass))
+                        continue;
+
+                    addclassCache[GetTeamClassIdx(isAlliance, botClass)].insert(guid);
                     collected++;
                 } while (results->NextRow());
             }
@@ -2235,7 +2243,7 @@ void RandomPlayerbotMgr::Randomize(Player* bot)
 
     // A Death Knight at or below the heroic start level (55 on a stock server) is re-rolled from the start
     if (bot->GetLevel() < 3 || (bot->GetLevel() <= sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL) &&
-                                bot->getClass() == CLASS_DEATH_KNIGHT))
+                                PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT))  // Custom: HC10 profile class
     {
         RandomizeFirst(bot);
     }
@@ -2291,7 +2299,7 @@ void RandomPlayerbotMgr::RandomizeFirst(Player* bot)
                             std::min(playersLevel, sWorld->getIntConfig(CONFIG_MAX_PLAYER_LEVEL)));
 
     uint32 minLevel = sPlayerbotAIConfig.RandomBotMinLevel;
-    if (bot->getClass() == CLASS_DEATH_KNIGHT)
+    if (PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT)  // Custom: HC10 profile class
     {
         maxLevel = std::max(maxLevel, sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL));
         minLevel = std::max(minLevel, sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL));
@@ -2303,7 +2311,7 @@ void RandomPlayerbotMgr::RandomizeFirst(Player* bot)
 
     if (sPlayerbotAIConfig.DowngradeMaxLevelBot && bot->GetLevel() >= sPlayerbotAIConfig.RandomBotMaxLevel)
     {
-        if (bot->getClass() == CLASS_DEATH_KNIGHT)
+        if (PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT)  // Custom: HC10 profile class
             level = sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL);
         else
             level = sPlayerbotAIConfig.RandomBotMinLevel;
@@ -2326,7 +2334,7 @@ void RandomPlayerbotMgr::RandomizeFirst(Player* bot)
     if (sPlayerbotAIConfig.DisableRandomLevels)
     {
         // Death knights cannot exist below the heroic starting level.
-        if (bot->getClass() == CLASS_DEATH_KNIGHT)
+        if (PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT)  // Custom: HC10 profile class
             level = std::max(sPlayerbotAIConfig.RandomBotStartingLevel,
                              sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL));
 
@@ -3116,9 +3124,9 @@ void RandomPlayerbotMgr::PrintStats()
         maxBotLevel = std::max(maxBotLevel, bot->GetLevel());
 
         ++perRace[bot->getRace()];
-        ++perClass[bot->getClass()];
+        ++perClass[PlayerbotAI::BotClass(bot)];  // Custom: HC10 profile class
 
-        lvlPerClass[bot->getClass()] += bot->GetLevel();
+        lvlPerClass[PlayerbotAI::BotClass(bot)] += bot->GetLevel();
         lvlPerRace[bot->getRace()] += bot->GetLevel();
 
         PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);

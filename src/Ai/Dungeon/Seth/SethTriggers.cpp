@@ -20,7 +20,7 @@ bool TimeLostControllerDropsCharmingTotemTrigger::IsActive()
 
 bool SethekkProphetCastsFearTrigger::IsActive()
 {
-    if (bot->getClass() != CLASS_SHAMAN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN)  // Custom: HC10 profile class
         return false;
 
     if (!FindThreatTarget(bot, "sethekk prophet"))
@@ -45,7 +45,7 @@ bool AnzuEncounterHasTwoPhasesTrigger::IsActive()
 
 bool AnzuBirdSpiritsProvideBuffsTrigger::IsActive()
 {
-    return bot->getClass() == CLASS_DRUID && PlayerbotAI::IsHeal(bot) &&
+    return PlayerbotAI::BotClass(bot) == CLASS_DRUID && PlayerbotAI::IsHeal(bot) &&  // Custom: HC10 profile class
         FindThreatTarget(bot, "anzu");
 }
 

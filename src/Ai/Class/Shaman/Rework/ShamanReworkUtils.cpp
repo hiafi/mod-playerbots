@@ -218,7 +218,7 @@ uint32 ChooseAttunement(Player* bot, int tab)
     uint32 paladins = 0;
     for (Player* member : ai::group::GetGroupPlayers(bot))
     {
-        uint8 const memberClass = member->getClass();
+        uint8 const memberClass = PlayerbotAI::BotClass(member);  // Custom: HC10 profile class
         int const memberTab = AiFactory::GetPlayerSpecTab(member);
         bool const tank = PlayerbotAI::IsTank(member);
         bool const healer = PlayerbotAI::IsHeal(member);
@@ -292,8 +292,9 @@ uint32 ChooseAttunement(Player* bot, int tab)
 
     // Shamans that rank before the bot and have not cast yet (one that has is already excluded by the score)
     size_t shamanIndex = 0;
+    // Custom: HC10 profile class
     for (Player* member : ai::group::GetGroupPlayers(bot))
-        if (member != bot && member->getClass() == CLASS_SHAMAN && member->GetGUID() < bot->GetGUID() &&
+        if (member != bot && PlayerbotAI::BotClass(member) == CLASS_SHAMAN && member->GetGUID() < bot->GetGUID() &&
             !HasOwnAttunement(member))
             ++shamanIndex;
 
@@ -302,7 +303,9 @@ uint32 ChooseAttunement(Player* bot, int tab)
 
 bool IsTankBuild(Player* bot)
 {
-    if (!bot || bot->getClass() != CLASS_SHAMAN || AiFactory::GetPlayerSpecTab(bot) != SHAMAN_TAB_ENHANCEMENT)
+    // Custom: HC10 profile class
+    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_SHAMAN ||
+        AiFactory::GetPlayerSpecTab(bot) != SHAMAN_TAB_ENHANCEMENT)
         return false;
 
     // Living Earth is a talent whose castable is its only rank: HasSpell on the learned castable, HasTalent as the

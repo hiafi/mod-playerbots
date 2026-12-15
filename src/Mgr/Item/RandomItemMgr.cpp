@@ -178,15 +178,16 @@ uint32 RandomItemMgr::GetUpgrade(Player* player, std::string spec, uint8 slot, u
     uint32 closestUpgradeWeight = 0;
     std::vector<uint32> classspecs;
 
+    // Custom: HC10 profile class
     for (uint32 specNum = 1; specNum < 5; ++specNum)
     {
-        if (!m_weightScales[player->getClass()][specNum].info.id)
+        if (!m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id)
             continue;
 
-        classspecs.push_back(m_weightScales[player->getClass()][specNum].info.id);
+        classspecs.push_back(m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id);
 
-        if (m_weightScales[player->getClass()][specNum].info.name == spec)
-            specId = m_weightScales[player->getClass()][specNum].info.id;
+        if (m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.name == spec)
+            specId = m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id;
     }
     if (!specId)
         return 0;
@@ -298,15 +299,16 @@ std::vector<uint32> RandomItemMgr::GetUpgradeList(Player* player, std::string sp
     uint32 closestUpgradeWeight = 0;
     std::vector<uint32> classspecs;
 
+    // Custom: HC10 profile class
     for (uint32 specNum = 1; specNum < 5; ++specNum)
     {
-        if (!m_weightScales[player->getClass()][specNum].info.id)
+        if (!m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id)
             continue;
 
-        classspecs.push_back(m_weightScales[player->getClass()][specNum].info.id);
+        classspecs.push_back(m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id);
 
-        if (m_weightScales[player->getClass()][specNum].info.name == spec)
-            specId = m_weightScales[player->getClass()][specNum].info.id;
+        if (m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.name == spec)
+            specId = m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id;
     }
 
     if (!specId)
@@ -791,17 +793,18 @@ uint32 RandomItemMgr::GetStatWeight(Player* player, uint32 itemId)
     if (specName.empty())
         return 0;
 
+    // Custom: HC10 profile class
     for (uint32 specNum = 1; specNum < 5; ++specNum)
     {
-        if (!m_weightScales[player->getClass()][specNum].info.id)
+        if (!m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id)
             continue;
 
-        classspecs.push_back(m_weightScales[player->getClass()][specNum].info.id);
+        classspecs.push_back(m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id);
 
-        if (m_weightScales[player->getClass()][specNum].info.name == specName)
-            specId = m_weightScales[player->getClass()][specNum].info.id;
+        if (m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.name == specName)
+            specId = m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id;
 
-        if (m_weightScales[player->getClass()][specNum].info.name == specName)
+        if (m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.name == specName)
         {
             specId = specNum;
             break;
@@ -833,16 +836,17 @@ uint32 RandomItemMgr::GetLiveStatWeight(Player* player, uint32 itemId)
     if (specName.empty())
         return 0;
 
+    // Custom: HC10 profile class
     for (uint32 specNum = 1; specNum < 5; ++specNum)
     {
-        if (!m_weightScales[player->getClass()][specNum].info.id)
+        if (!m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id)
             continue;
 
         // for bestSpec check
         // classspecs.push_back(m_weightScales[player->getClass()][specNum].info.id);
 
-        if (m_weightScales[player->getClass()][specNum].info.name == specName)
-            specId = m_weightScales[player->getClass()][specNum].info.id;
+        if (m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.name == specName)
+            specId = m_weightScales[PlayerbotAI::BotClass(player)][specNum].info.id;
     }
     if (!specId)
         return 0;

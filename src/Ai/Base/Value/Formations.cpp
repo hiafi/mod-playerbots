@@ -201,7 +201,7 @@ public:
             return Formation::NullLocation;
 
         float range = 2.0f;
-        switch (bot->getClass())
+        switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
         {
             case CLASS_HUNTER:
             case CLASS_MAGE:

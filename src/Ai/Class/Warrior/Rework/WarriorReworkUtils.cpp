@@ -32,7 +32,7 @@ bool ai::warrior_rework::IsFuryBuild(Player* bot)
 
 uint32 ai::warrior_rework::PremadeSlot(Player* bot)
 {
-    if (!bot || bot->getClass() != CLASS_WARRIOR)
+    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_WARRIOR)  // Custom: HC10 profile class
         return NO_PREMADE_SLOT;
 
     // The stored value is the premade slot + 1; only a slot with a premade name counts (a stale value from before the

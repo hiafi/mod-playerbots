@@ -312,7 +312,7 @@ void RandomBotLevelMgr::AdjustBotToRange(Player* bot, int targetRangeIndex, Team
 
     uint8 dkMinLevel = static_cast<uint8>(sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL));
 
-    if (bot->getClass() == CLASS_DEATH_KNIGHT)
+    if (PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT)  // Custom: HC10 profile class
     {
         uint8 lowerBound = factionRanges[targetRangeIndex].Lower;
         uint8 upperBound = factionRanges[targetRangeIndex].Upper;
@@ -441,7 +441,8 @@ int RandomBotLevelMgr::GetOrFlagPlayerBracket(Player* player)
             continue;
 
         // Skip brackets that Death Knights cannot be assigned to.
-        if (player->getClass() == CLASS_DEATH_KNIGHT && factionRanges[i].Upper < dkMinLevel)
+        // Custom: HC10 profile class
+        if (PlayerbotAI::BotClass(player) == CLASS_DEATH_KNIGHT && factionRanges[i].Upper < dkMinLevel)
             continue;
 
         int diff = 0;
@@ -831,7 +832,8 @@ void RandomBotLevelMgr::ResetBot(Player* player, uint8 currentLevel)
     uint8 levelToResetTo = sPlayerbotAIConfig.ResetBotLevelResetTo;
 
     uint8 dkMinLevel = static_cast<uint8>(sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL));
-    if (player->getClass() == CLASS_DEATH_KNIGHT && levelToResetTo < dkMinLevel)
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(player) == CLASS_DEATH_KNIGHT && levelToResetTo < dkMinLevel)
         levelToResetTo = dkMinLevel;
 
     // Dismount before randomization to prevent a wrong mount at the new level.
@@ -854,7 +856,8 @@ void RandomBotLevelMgr::SkipBotLevel(Player* player, uint8 currentLevel)
     uint8 levelToSkipTo = sPlayerbotAIConfig.ResetBotLevelSkipTo;
 
     uint8 dkMinLevel = static_cast<uint8>(sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL));
-    if (player->getClass() == CLASS_DEATH_KNIGHT && levelToSkipTo < dkMinLevel)
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(player) == CLASS_DEATH_KNIGHT && levelToSkipTo < dkMinLevel)
         levelToSkipTo = dkMinLevel;
 
     // Dismount before randomization to prevent a wrong mount at the new level.
@@ -1032,7 +1035,7 @@ void RandomBotLevelMgr::OnBotLevelChanged(Player* player, uint8 oldLevel)
     if (newLevel == 1)
         return;
 
-    if (player->getClass() == CLASS_DEATH_KNIGHT &&
+    if (PlayerbotAI::BotClass(player) == CLASS_DEATH_KNIGHT &&  // Custom: HC10 profile class
         newLevel == static_cast<uint8>(sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL)))
         return;
 

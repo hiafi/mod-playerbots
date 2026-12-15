@@ -79,7 +79,7 @@ StatsWeightCalculator::StatsWeightCalculator(Player* player) : player_(player)
         type_ = CollectorType::MELEE_DMG;
     else
         type_ = CollectorType::RANGED;
-    cls = player->getClass();
+    cls = PlayerbotAI::BotClass(player);  // Custom: HC10 profile class
     lvl = player->GetLevel();
     tab = AiFactory::GetPlayerSpecTab(player);
     shockadin_ = cls == CLASS_PALADIN && tab == PALADIN_TAB_HOLY && ai::paladin_rework::IsShockadinBuild(player);
@@ -644,7 +644,7 @@ void StatsWeightCalculator::GenerateBasicWeights(Player* player)
 
 void StatsWeightCalculator::GenerateAdditionalWeights(Player* player)
 {
-    uint8 cls = player->getClass();
+    uint8 cls = PlayerbotAI::BotClass(player);  // Custom: HC10 profile class
     // int tab = AiFactory::GetPlayerSpecTab(player);
     if (cls == CLASS_HUNTER)
     {

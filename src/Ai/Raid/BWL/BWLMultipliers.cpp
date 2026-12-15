@@ -113,7 +113,7 @@ float EbonrocShadowMultiplier::GetValue(Action* action)
 float NefarianCorruptedHealingMultiplier::GetValue(Action* action)
 {
     // Priest call: a holy heal that is not a heal-over-time puts a damage-over-time effect on its target instead.
-    if (bot->getClass() != CLASS_PRIEST ||
+    if (PlayerbotAI::BotClass(bot) != CLASS_PRIEST ||  // Custom: HC10 profile class
         !bot->HasAura(static_cast<uint32>(BlackwingLairSpells::SPELL_CORRUPTED_HEALING)))
         return 1.0f;
 

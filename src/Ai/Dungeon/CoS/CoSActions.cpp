@@ -37,7 +37,8 @@ bool EpochStackAction::isUseful()
     // Hunter bots will try and melee in between ranged attacks, or just melee entirely at 5 as they are in range.
     // 7.5 or 8.0 solves this for this boss.
     // Unfortunately at this range the boss will charge. So I guess just don't stack as a hunter..
-    return !(bot->getClass() == CLASS_HUNTER) && AI_VALUE2(float, "distance", "current target") > 5.0f;
+    // Custom: HC10 profile class
+    return !(PlayerbotAI::BotClass(bot) == CLASS_HUNTER) && AI_VALUE2(float, "distance", "current target") > 5.0f;
 }
 bool EpochStackAction::Execute(Event /*event*/)
 {

@@ -192,7 +192,8 @@ bool MasterLootRollAction::Execute(Event event)
 bool CanBotUseToken(ItemTemplate const* proto, Player* bot)
 {
     // Get the bitmask for the bot's class
-    uint32 botClassMask = (1 << (bot->getClass() - 1));
+    // Custom: Classless Hero HC10 - a Hero bot needs the tokens of its profile class (the Hero class bit is on none)
+    uint32 botClassMask = (1 << (PlayerbotAI::BotClass(bot) - 1));
 
     // Check if the bot's class is allowed to use the token
     if (proto->AllowableClass & botClassMask)

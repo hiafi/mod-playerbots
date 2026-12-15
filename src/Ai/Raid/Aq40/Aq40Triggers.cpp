@@ -170,7 +170,7 @@ bool ViscidusShamanNeedsCleansingTotemTrigger::IsActiveInEncounter() { return Vi
 
 bool PrincessHuhuranFrenziedTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_HUNTER || !IsFreeToAct())
+    if (PlayerbotAI::BotClass(bot) != CLASS_HUNTER || !IsFreeToAct())  // Custom: HC10 profile class
         return false;
     Creature* boss = GetBoss(bot);
     return boss && boss->HasAura(Id(Aq40Spells::SPELL_FRENZY));
@@ -178,7 +178,7 @@ bool PrincessHuhuranFrenziedTrigger::IsActiveInEncounter()
 
 bool PrincessHuhuranWyvernStingOnTankTrigger::IsActiveInEncounter()
 {
-    uint8 const botClass = bot->getClass();
+    uint8 const botClass = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     if (botClass != CLASS_PALADIN && botClass != CLASS_DRUID && botClass != CLASS_SHAMAN)
         return false;
     return IsFreeToAct() && GetWyvernStungTank(bot);
@@ -200,7 +200,7 @@ bool PrincessHuhuranRangedShouldSpreadTrigger::IsActiveInEncounter()
 
 bool TwinEmperorsNonTankHasEmperorAggroTrigger::IsActiveInEncounter()
 {
-    uint8 const botClass = bot->getClass();
+    uint8 const botClass = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     if (botClass != CLASS_PRIEST && botClass != CLASS_HUNTER && botClass != CLASS_ROGUE)
         return false;
     if (PlayerbotAI::IsTank(bot) || IsTwinLock(bot, bot) || !IsFreeToAct())
@@ -213,7 +213,8 @@ bool TwinEmperorsNonTankHasEmperorAggroTrigger::IsActiveInEncounter()
 
 bool EmperorVeknilashHittingTankTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_WARRIOR || !PlayerbotAI::IsTank(bot) || !IsFreeToAct())
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(bot) != CLASS_WARRIOR || !PlayerbotAI::IsTank(bot) || !IsFreeToAct())
         return false;
     // Unbalancing Strike plus a swing can take a tank from full to dead within 2 seconds, so waiting for 35% is too
     // late. One cooldown at a time, so the two cover separate windows.
@@ -228,7 +229,7 @@ bool TwinEmperorsHealerShouldFocusEmperorTargetsTrigger::IsActiveInEncounter()
 
 bool TwinEmperorsWarlockPetActiveTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_WARLOCK || !IsFreeToAct())
+    if (PlayerbotAI::BotClass(bot) != CLASS_WARLOCK || !IsFreeToAct())  // Custom: HC10 profile class
         return false;
     Pet* pet = bot->GetPet();
     return pet && pet->GetReactState() != REACT_PASSIVE;
@@ -280,7 +281,8 @@ bool EmperorVeklorWarlockTankLowHealthTrigger::IsActiveInEncounter()
 
 bool EmperorVeklorTankInShoutRangeTrigger::IsActiveInEncounter()
 {
-    if ((bot->getClass() != CLASS_WARRIOR && bot->getClass() != CLASS_DRUID) || !IsFreeToAct())
+    uint8 const botClass = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
+    if ((botClass != CLASS_WARRIOR && botClass != CLASS_DRUID) || !IsFreeToAct())
         return false;
     // Vek'lor's tank waits outside melee, so Taunt alone only ties the puller's threat and he drifts back once it
     // fades. The shout reaches him from the waiting spot and builds a margin.

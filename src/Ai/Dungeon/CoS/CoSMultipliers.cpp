@@ -13,7 +13,7 @@ float EpochMultiplier::GetValue(Action* action)
 {
     if (!FindThreatTarget(bot, "chrono-lord epoch")) { return 1.0f; }
 
-    if (bot->getClass() == CLASS_HUNTER) { return 1.0f; }
+    if (PlayerbotAI::BotClass(bot) == CLASS_HUNTER) { return 1.0f; }  // Custom: HC10 profile class
 
     if (dynamic_cast<FleeAction*>(action)) { return 0.0f; }
 

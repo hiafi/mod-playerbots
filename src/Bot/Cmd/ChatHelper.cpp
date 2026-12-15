@@ -706,11 +706,13 @@ bool ChatHelper::parseableItem(std::string const text)
 std::string const ChatHelper::FormatClass(Player* player, int8 spec)
 {
     uint8 cls = player->getClass();
+    // Custom: Classless Hero HC10 (74A) - a Hero bot names its profile class's spec, then "hero"
+    uint8 const specClass = PlayerbotAI::BotClass(player);
 
     // Custom: look up with find(), not operator[], so a class or spec with no name (a Hero, class 10) never inserts
     // into the shared static maps from a map-update thread
     std::string specName;
-    auto classSpecs = specs.find(cls);
+    auto classSpecs = specs.find(specClass);
     if (classSpecs != specs.end())
     {
         auto specItr = classSpecs->second.find(spec);

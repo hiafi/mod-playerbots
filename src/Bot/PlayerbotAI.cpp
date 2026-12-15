@@ -29,6 +29,8 @@
 #include "GuildMgr.h"
 #include "HealthUtils.h"
 #include "HeroMechanics.h"
+#include "HeroProfileRules.h"
+#include "HeroProfileStore.h"
 #include "LFGMgr.h"
 #include "LastMovementValue.h"
 #include "LastSpellCastValue.h"
@@ -164,6 +166,10 @@ PlayerbotAI::PlayerbotAI(Player* bot)
       chatFilter(this),
       security(bot)  // reorder args - whipowill
 {
+    // Custom: Classless Hero HC10 - before the contexts and engines below read BotClass(bot). This AI is not registered
+    // yet, so those reads still go to the profile store; once it is, Hero reads use this cache.
+    cachedBotClass = BotClassByGuid(bot->GetGUID().GetCounter(), bot->getClass());
+
     if (!bot->isTaxiCheater() && HasCheat((BotCheatMask::taxi)))
         bot->SetTaxiCheater(true);
 
@@ -303,11 +309,13 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         if (HasCheat(BotCheatMask::health))
             bot->SetFullHealth();
 
-        if (HasCheat(BotCheatMask::mana) && bot->getPowerType() == POWER_MANA)
+        // Custom: Classless Hero HC10 - a Hero bot refills its profile class's power
+        Powers const powerType = BotPowerType(bot);
+        if (HasCheat(BotCheatMask::mana) && powerType == POWER_MANA)
             bot->SetPower(POWER_MANA, bot->GetMaxPower(POWER_MANA));
 
-        if (HasCheat(BotCheatMask::power) && bot->getPowerType() != POWER_MANA)
-            bot->SetPower(bot->getPowerType(), bot->GetMaxPower(bot->getPowerType()));
+        if (HasCheat(BotCheatMask::power) && powerType != POWER_MANA)
+            bot->SetPower(powerType, bot->GetMaxPower(powerType));
     }
 
     AllowActivity();
@@ -2084,19 +2092,63 @@ void PlayerbotAI::ResetStrategies(bool /*load*/)
     //     PlayerbotRepository::instance().Load(this);
 }
 
+// Custom: Classless Hero HC10 - a stock class answers with one compare; only a Hero looks up its profile. The lookup
+// is by guid, not through the bot's AI: the class contexts and engines are built inside the PlayerbotAI constructor,
+// before the AI is registered.
+uint8 PlayerbotAI::BotClass(Player const* player)
+{
+    if (!player)
+        return 0;
+
+    uint8 const realClass = player->getClass();
+    if (!Hero::IsHeroClass(realClass))
+        return realClass;
+
+    // A Hero bot's AI cached its class when it was built: no store lock on the hot paths
+    if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(const_cast<Player*>(player)))
+        return botAI->cachedBotClass;
+
+    return BotClassByGuid(player->GetGUID().GetCounter(), realClass);
+}
+
+uint8 PlayerbotAI::BotClassByGuid(ObjectGuid::LowType guid, uint8 realClass)
+{
+    if (!Hero::IsHeroClass(realClass))
+        return realClass;
+
+    uint8 const profileClass = HeroProfileStore::Instance().Get(guid);
+    return profileClass ? profileClass : realClass;
+}
+
+Powers PlayerbotAI::BotPowerType(Player const* player)
+{
+    if (!player)
+        return POWER_MANA;
+
+    if (!Hero::IsHeroClass(player->getClass()))
+        return player->getPowerType();
+
+    uint8 const profileClass = BotClass(player);
+    if (Hero::IsHeroClass(profileClass))  // no profile
+        return player->getPowerType();
+
+    return ai::hero_profile::ProfilePowerType(profileClass, player->GetShapeshiftForm());
+}
+
 bool PlayerbotAI::IsRanged(Player* player, bool bySpec)
 {
     PlayerbotAI* botAi = GET_PLAYERBOT_AI(player);
     if (!bySpec && botAi)
         return botAi->ContainsStrategy(STRATEGY_TYPE_RANGED);
 
-    // Custom: a human Hero (bots are never Heroes) has no talent tab; it is melee while tanking, in a feral form or
-    // with a melee stand-in class (decision 34A)
-    if (Hero::IsHero(player))
+    // Custom: a human Hero (a Hero bot answers as its profile class, HC10) has no talent tab; it is melee while
+    // tanking, in a feral form or with a melee stand-in class (decision 34A)
+    uint8 const cls = BotClass(player);
+    if (cls == Hero::CLASS_HERO)
         return !Hero::IsMeleeNow(player);
 
     int tab = AiFactory::GetPlayerSpecTab(player);
-    switch (player->getClass())
+    switch (cls)
     {
         case CLASS_DEATH_KNIGHT:
         case CLASS_WARRIOR:
@@ -2131,14 +2183,15 @@ bool PlayerbotAI::IsMelee(Player* player, bool bySpec) { return !IsRanged(player
 
 bool PlayerbotAI::IsCaster(Player* player, bool bySpec)
 {
-    return IsRanged(player, bySpec) && player->getClass() != CLASS_HUNTER;
+    return IsRanged(player, bySpec) && BotClass(player) != CLASS_HUNTER;  // Custom: HC10 profile class
 }
 
 bool PlayerbotAI::IsCombo(Player* player)
 {
     // int tab = AiFactory::GetPlayerSpecTab(player);
-    return player->getClass() == CLASS_ROGUE ||
-           (player->getClass() == CLASS_DRUID && player->HasAura(768));  // cat druid
+    uint8 const cls = BotClass(player);  // Custom: HC10 profile class
+    return cls == CLASS_ROGUE ||
+           (cls == CLASS_DRUID && player->HasAura(768));  // cat druid
 }
 
 bool PlayerbotAI::IsRangedDps(Player* player, bool bySpec)
@@ -2363,7 +2416,7 @@ int32 PlayerbotAI::GetRangedIndex(Player* player)
 
 int32 PlayerbotAI::GetClassIndex(Player* player, uint8 cls)
 {
-    if (player->getClass() != cls)
+    if (BotClass(player) != cls)  // Custom: HC10 profile class, here and for the members below
     {
         return -1;
     }
@@ -2386,7 +2439,7 @@ int32 PlayerbotAI::GetClassIndex(Player* player, uint8 cls)
         {
             return counter;
         }
-        if (member->getClass() == cls)
+        if (BotClass(member) == cls)
         {
             counter++;
         }
@@ -2466,12 +2519,13 @@ bool PlayerbotAI::IsTank(Player* player, bool bySpec)
         return botAi->ContainsStrategy(STRATEGY_TYPE_TANK);
 
     // Custom: a human Hero tanks while it holds a tank aura (decision 34A, Hero::TANK_AURAS); the raid main-tank
-    // flag is read by GetMainTankGuid and IsExplicitMainTank
-    if (Hero::IsHero(player))
+    // flag is read by GetMainTankGuid and IsExplicitMainTank. A Hero bot answers as its profile class (HC10).
+    uint8 const cls = BotClass(player);
+    if (cls == Hero::CLASS_HERO)
         return Hero::IsTankNow(player);
 
     int tab = AiFactory::GetPlayerSpecTab(player);
-    switch (player->getClass())
+    switch (cls)
     {
         case CLASS_DEATH_KNIGHT:
             // Rework: a tank Death Knight is the Blood tab from level 10, or one with Blood Presence (the tank aura;
@@ -2521,7 +2575,7 @@ bool PlayerbotAI::IsHeal(Player* player, bool bySpec)
         return botAi->ContainsStrategy(STRATEGY_TYPE_HEAL);
 
     int tab = AiFactory::GetPlayerSpecTab(player);
-    switch (player->getClass())
+    switch (BotClass(player))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             if (tab == PRIEST_TAB_DISCIPLINE || tab == PRIEST_TAB_HOLY)
@@ -2558,12 +2612,14 @@ bool PlayerbotAI::IsDps(Player* player, bool bySpec)
     if (!bySpec && botAi)
         return botAi->ContainsStrategy(STRATEGY_TYPE_DPS);
 
-    // Custom: a human Hero is a DPS unless it tanks; it is never a healer until H1 gives it a spec (ruling 43A)
-    if (Hero::IsHero(player))
+    // Custom: a human Hero is a DPS unless it tanks; it is never a healer until H1 gives it a spec (ruling 43A). A Hero
+    // bot answers as its profile class (HC10).
+    uint8 const cls = BotClass(player);
+    if (cls == Hero::CLASS_HERO)
         return !Hero::IsTankNow(player);
 
     int tab = AiFactory::GetPlayerSpecTab(player);
-    switch (player->getClass())
+    switch (cls)
     {
         case CLASS_MAGE:
         case CLASS_WARLOCK:
@@ -5987,7 +6043,7 @@ Item* PlayerbotAI::FindOilFor(Item* weapon) const
         SUPERIOR_WIZARD_OIL, WIZARD_OIL,        LESSER_WIZARD_OIL, MINOR_WIZARD_OIL};
 
     Item* oil = nullptr;
-    int botClass = bot->getClass();
+    int botClass = BotClass(bot);  // Custom: HC10 profile class
     int specTab = AiFactory::GetPlayerSpecTab(bot);
 
     std::vector<uint32_t> const* prioritizedOils = nullptr;

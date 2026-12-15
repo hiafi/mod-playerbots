@@ -74,7 +74,8 @@ bool TradeStatusExtendedAction::Execute(Event event)
             }
 
             constexpr uint32 SPELL_PICK_LOCK = 1804;
-            if (bot->getClass() == CLASS_ROGUE && bot->HasSpell(SPELL_PICK_LOCK) && lockbox->IsLocked())
+            // Custom: HC10 profile class
+            if (PlayerbotAI::BotClass(bot) == CLASS_ROGUE && bot->HasSpell(SPELL_PICK_LOCK) && lockbox->IsLocked())
             {
                 // botAI->CastSpell(SPELL_PICK_LOCK, bot, lockbox); // Attempt to cast Pick Lock on the lockbox
                 botAI->DoSpecificAction("unlock traded item");

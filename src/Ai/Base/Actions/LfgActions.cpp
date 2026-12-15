@@ -57,7 +57,7 @@ uint32 LfgJoinAction::GetRoles()
     }
 
     uint8 spec = AiFactory::GetPlayerSpecTab(bot);
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_DRUID:
             if (spec == 2)
