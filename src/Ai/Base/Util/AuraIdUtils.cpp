@@ -90,7 +90,9 @@ bool HasAuraFromOtherCaster(Unit* unit, uint32 spellId)
 }
 
 // The core's own test (Spell::CheckCast, "check if target already has the same type, but more powerful aura"),
-// without its single-target restriction
+// without two of its gates: the single-target restriction and the "only pure-aura spells bounce" rule. An outranked
+// aura of a mixed-effect spell still gets dropped on apply, so for "would it stick" both gates are left out; this
+// does not predict SPELL_FAILED_AURA_BOUNCED exactly.
 bool OutrankedByOtherBuff(Unit* caster, Unit* target, uint32 spellId)
 {
     SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);

@@ -216,7 +216,7 @@ bool PaladinHolyLightsGraceFlashTrigger::IsActive()
     return target && EffectiveHealthPct(target) < FLASH_HEALTH_PCT && FlashManaAllows(target) && MayHardCast(target);
 }
 
-// Below level 20 there is no Flash of Light, so Holy Light also covers Flash's band under Flash's mana tiers. Without
+// Below level 20 there is no Flash of Light, so Holy Light also covers Flash's band, under its own mana floor. Without
 // this a heal target between 70% and 90% got nothing (the Flash line was IMPOSSIBLE), and since the heal target is the
 // most injured non-tank below 90% unless the tank is below 50%, a tank at 50-75% waited behind a DPS at 85%.
 bool PaladinHolyHolyLightTrigger::IsActive()
@@ -226,7 +226,7 @@ bool PaladinHolyHolyLightTrigger::IsActive()
         return false;
 
     if (!KnowsFlash())
-        return EffectiveHealthPct(target) < FLASH_HEALTH_PCT && FlashManaAllows(target) && MayHardCast(target);
+        return EffectiveHealthPct(target) < FLASH_HEALTH_PCT && ManaPct() > LOW_MANA_PCT && MayHardCast(target);
 
     float const threshold = target == Tank() ? HOLY_LIGHT_TANK_HEALTH_PCT : HOLY_LIGHT_HEALTH_PCT;
     return EffectiveHealthPct(target) < threshold && ManaPct() > LOW_MANA_PCT && MayHardCast(target);

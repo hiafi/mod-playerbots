@@ -39,8 +39,8 @@ int32 AuraElapsedMs(Unit* unit, std::vector<uint32> const& ids, ObjectGuid caste
 bool HasAuraFromOtherCaster(Unit* unit, uint32 spellId);
 // True if `spellId` cast by `caster` would not stick on `target`: a stronger effect of the same "highest wins" group
 // is already there (Devotion Aura under Stoneskin Totem, Battle Shout under Blessing of Might). The core refuses a
-// single-target cast with SPELL_FAILED_AURA_BOUNCED; an area cast lands nothing. Either way an "aura missing" trigger
-// keeps firing for as long as the other effect lasts, so a buff choice skips such a spell.
+// pure-aura single-target cast with SPELL_FAILED_AURA_BOUNCED; an area or mixed-effect cast lands nothing. Either way
+// an "aura missing" trigger keeps firing for as long as the other effect lasts, so a buff choice skips such a spell.
 bool OutrankedByOtherBuff(Unit* caster, Unit* target, uint32 spellId);
 
 }  // namespace ai::aura

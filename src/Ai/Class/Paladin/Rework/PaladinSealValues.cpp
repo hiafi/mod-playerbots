@@ -291,8 +291,8 @@ uint32 PaladinAuraSwapValue::Calculate()
     if (!back || back == swap || !bot->HasSpell(swap) || !bot->HasSpell(back))
         return 0;
 
-    // Neither press may bounce off a stronger same-type effect (a resistance totem under Resistance Aura): the
-    // swap trigger would retry it every tick
+    // Future-proofing: neither press may bounce off a stronger same-type effect, or the swap trigger would retry it
+    // every tick. No swap aura is in an exclusive spell group today, so this never fires with current data.
     if (ai::aura::OutrankedByOtherBuff(bot, bot, swap) || ai::aura::OutrankedByOtherBuff(bot, bot, back))
         return 0;
 
