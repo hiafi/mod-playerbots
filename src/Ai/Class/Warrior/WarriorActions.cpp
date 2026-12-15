@@ -6,6 +6,7 @@
 
 #include "WarriorActions.h"
 #include "AiFactory.h"
+#include "AuraIdUtils.h"
 #include "LeapMechanics.h"
 #include "Playerbots.h"
 #include <cmath>
@@ -292,4 +293,11 @@ bool WarriorHeroicLeapAction::Execute(Event /*event*/)
 {
     float x, y, z;
     return FindPoint(x, y, z) && botAI->CastSpell(SPELL_HEROIC_LEAP, x, y, z);
+}
+
+// Custom: buff-bounce follow-up. Also covers the YAML rows that press the shout without the trigger (fury.yaml).
+bool CastCommandingShoutAction::isUseful()
+{
+    return CastBuffSpellAction::isUseful() &&
+           !ai::aura::OutrankedByOtherBuff(bot, bot, AI_VALUE2(uint32, "spell id", "commanding shout"));
 }
