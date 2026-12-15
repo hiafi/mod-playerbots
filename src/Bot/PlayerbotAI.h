@@ -452,11 +452,13 @@ public:
     void Reset(bool full = false);
     void LeaveOrDisbandGroup();
     // Custom: Classless Hero HC10 - the class a bot plays as: getClass() for every stock class, the stored profile
-    // class for a Hero (class 10) bot, and 10 for a Hero with no profile (a human Hero). 0 for no player.
+    // class for a Hero (class 10) bot, and 10 for a Hero with no profile (a human Hero). 0 for no player. A Hero with
+    // a registered AI answers from the AI's cache, anyone else from the profile store.
     static uint8 BotClass(Player const* player);
     // Same for an offline character: its class as stored (characters.class, the character cache) and its guid
     static uint8 BotClassByGuid(ObjectGuid::LowType guid, uint8 realClass);
-    // The main power of the class BotClass names (a Hero's own main power is always mana)
+    // The main power of the class BotClass names: getPowerType() for a stock class and for a Hero with no profile
+    // (always mana). POWER_MANA for no player.
     static Powers BotPowerType(Player const* player);
     static bool IsTank(Player* player, bool bySpec = false);
     static bool IsHeal(Player* player, bool bySpec = false);
@@ -703,6 +705,10 @@ protected:
     Engine* engines[BOT_STATE_MAX];
     BotState currentState;
     uint32 strategyDataGeneration = 0;
+    // Custom: Classless Hero HC10 - BotClass(bot), resolved once at the start of the constructor. A profile is written
+    // only when the character is created (or, for a sim actor, before its AI is built), so it cannot change under a
+    // live AI.
+    uint8 cachedBotClass = 0;
     ChatHelper chatHelper;
     std::list<ChatCommandHolder> chatCommands;
     std::list<ChatQueuedReply> chatReplies;

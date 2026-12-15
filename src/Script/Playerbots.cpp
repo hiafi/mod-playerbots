@@ -101,6 +101,11 @@ public:
             return false;
         }
 
+        // Custom: Classless Hero HC10 - right after the statements are prepared and before the world loads: core's
+        // boot-time Player::DeleteOldCharacters() fires the delete hook below, and the config load in
+        // OnBeforeWorldInitialized creates the random bots and builds the addclass cache from these profiles
+        HeroProfileStore::Instance().Load();
+
         return true;
     }
 
@@ -549,10 +554,6 @@ public:
 
         LOG_INFO("server.loading", " ");
         LOG_INFO("server.loading", "Load Playerbots Config...");
-
-        // Custom: Classless Hero HC10 - before the config load, which creates the random bots and builds the addclass
-        // cache from these profiles
-        HeroProfileStore::Instance().Load();
 
         sPlayerbotAIConfig.Initialize();
 

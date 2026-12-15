@@ -113,6 +113,7 @@ uint8 AiFactory::GetPlayerSpecTab(Player* bot)
 std::map<uint8, uint32> AiFactory::GetPlayerSpecTabs(Player* bot)
 {
     std::map<uint8, uint32> tabs = {{0, 0}, {0, 0}, {0, 0}};
+    uint32 const* talentTabIds = GetTalentTabPages(PlayerbotAI::BotClass(bot));  // Custom: HC10 profile class, once
     PlayerTalentMap const& talentMap = bot->GetTalentMap();
     for (PlayerTalentMap::const_iterator i = talentMap.begin(); i != talentMap.end(); ++i)
     {
@@ -127,8 +128,6 @@ std::map<uint8, uint32> AiFactory::GetPlayerSpecTabs(Player* bot)
         TalentEntry const* talentInfo = sTalentStore.LookupEntry(talentPos->talent_id);
         if (!talentInfo)
             continue;
-
-        uint32 const* talentTabIds = GetTalentTabPages(PlayerbotAI::BotClass(bot));  // Custom: HC10 profile class
 
         SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
         int rank = spellInfo ? spellInfo->GetRank() : 1;

@@ -62,7 +62,9 @@ uint32 PremadeSlot(Player* bot)
 
 void EnsureDualWield(Player* bot)
 {
-    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_DEATH_KNIGHT)  // Custom: HC10 profile class
+    // Custom: Classless Hero HC10 - the true class, like the shaman Dual Wield rows: core grants a Hero's Dual Wield
+    // (28A), so a Death Knight profile Hero bot skips this
+    if (!bot || bot->getClass() != CLASS_DEATH_KNIGHT)
         return;
 
     bot->SetSkill(SKILL_DUAL_WIELD, 0, 1, 1);

@@ -166,6 +166,10 @@ PlayerbotAI::PlayerbotAI(Player* bot)
       chatFilter(this),
       security(bot)  // reorder args - whipowill
 {
+    // Custom: Classless Hero HC10 - before the contexts and engines below read BotClass(bot). This AI is not registered
+    // yet, so those reads still go to the profile store; once it is, Hero reads use this cache.
+    cachedBotClass = BotClassByGuid(bot->GetGUID().GetCounter(), bot->getClass());
+
     if (!bot->isTaxiCheater() && HasCheat((BotCheatMask::taxi)))
         bot->SetTaxiCheater(true);
 
@@ -2096,7 +2100,15 @@ uint8 PlayerbotAI::BotClass(Player const* player)
     if (!player)
         return 0;
 
-    return BotClassByGuid(player->GetGUID().GetCounter(), player->getClass());
+    uint8 const realClass = player->getClass();
+    if (!Hero::IsHeroClass(realClass))
+        return realClass;
+
+    // A Hero bot's AI cached its class when it was built: no store lock on the hot paths
+    if (PlayerbotAI* botAI = GET_PLAYERBOT_AI(const_cast<Player*>(player)))
+        return botAI->cachedBotClass;
+
+    return BotClassByGuid(player->GetGUID().GetCounter(), realClass);
 }
 
 uint8 PlayerbotAI::BotClassByGuid(ObjectGuid::LowType guid, uint8 realClass)
@@ -2110,11 +2122,14 @@ uint8 PlayerbotAI::BotClassByGuid(ObjectGuid::LowType guid, uint8 realClass)
 
 Powers PlayerbotAI::BotPowerType(Player const* player)
 {
+    if (!player)
+        return POWER_MANA;
+
     if (!Hero::IsHeroClass(player->getClass()))
         return player->getPowerType();
 
-    uint8 const profileClass = HeroProfileStore::Instance().Get(player->GetGUID().GetCounter());
-    if (!profileClass)
+    uint8 const profileClass = BotClass(player);
+    if (Hero::IsHeroClass(profileClass))  // no profile
         return player->getPowerType();
 
     return ai::hero_profile::ProfilePowerType(profileClass, player->GetShapeshiftForm());
