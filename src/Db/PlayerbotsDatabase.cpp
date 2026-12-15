@@ -125,6 +125,11 @@ void PlayerbotsDatabaseConnection::DoPrepareStatements()
     PrepareStatement(PLAYERBOTS_DEL_RANDOM_BOTS_BY_EVENT, "DELETE FROM playerbots_random_bots WHERE event = ?", CONNECTION_SYNCH);
 
     PrepareStatement(PLAYERBOTS_SEL_TEXT_CHANCE, "SELECT name, probability FROM ai_playerbot_texts_chance", CONNECTION_SYNCH);
+
+    // Custom: Classless Hero HC10, the profile class of a Hero bot
+    PrepareStatement(PLAYERBOTS_SEL_HERO_PROFILES, "SELECT guid, profile_class FROM playerbots_hero_profile", CONNECTION_SYNCH);
+    PrepareStatement(PLAYERBOTS_REP_HERO_PROFILE, "REPLACE INTO playerbots_hero_profile (guid, profile_class) VALUES (?, ?)", CONNECTION_ASYNC);
+    PrepareStatement(PLAYERBOTS_DEL_HERO_PROFILE, "DELETE FROM playerbots_hero_profile WHERE guid = ?", CONNECTION_ASYNC);
 }
 PlayerbotsDatabaseConnection::PlayerbotsDatabaseConnection(MySQLConnectionInfo& connInfo) : MySQLConnection(connInfo)
 {

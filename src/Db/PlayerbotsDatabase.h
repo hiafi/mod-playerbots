@@ -113,6 +113,11 @@ enum PlayerbotsDatabaseStatements : uint32
 
     PLAYERBOTS_SEL_TEXT_CHANCE,
 
+    // Custom: Classless Hero HC10, the profile class of a Hero bot
+    PLAYERBOTS_SEL_HERO_PROFILES,
+    PLAYERBOTS_REP_HERO_PROFILE,
+    PLAYERBOTS_DEL_HERO_PROFILE,
+
     MAX_PLAYERBOTS_STATEMENTS
 };
 

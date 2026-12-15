@@ -19,6 +19,7 @@
 #include "GatherNodeMgr.h"
 #include "GlobalScript.h"
 #include "GuildTaskMgr.h"
+#include "HeroProfileStore.h"
 #include "PlayerScript.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotCommandScript.h"
@@ -142,8 +143,16 @@ public:
         PLAYERHOOK_CAN_PLAYER_USE_CHANNEL_CHAT,
         PLAYERHOOK_ON_GIVE_EXP,
         PLAYERHOOK_ON_BEFORE_TELEPORT,
-        PLAYERHOOK_ON_AFTER_SPEC_SLOT_CHANGED
+        PLAYERHOOK_ON_AFTER_SPEC_SLOT_CHANGED,
+        PLAYERHOOK_ON_DELETE_FROM_DB  // Custom: Classless Hero HC10
     }) {}
+
+    // Custom: Classless Hero HC10 - a character deleted for good frees its guid, so its Hero bot profile goes too
+    void OnPlayerDeleteFromDB(CharacterDatabaseTransaction /*trans*/, uint32 guid) override
+    {
+        if (HeroProfileStore::Instance().Has(guid))
+            HeroProfileStore::Instance().Remove(guid);
+    }
 
     // Playerbots.BotGlyphs = 0: ActivateSpec re-applies the new spec's stored glyphs, so strip them again
     // (self-bots are real players, so they keep their glyphs)
@@ -538,6 +547,10 @@ public:
 
         LOG_INFO("server.loading", " ");
         LOG_INFO("server.loading", "Load Playerbots Config...");
+
+        // Custom: Classless Hero HC10 - before the config load, which creates the random bots and builds the addclass
+        // cache from these profiles
+        HeroProfileStore::Instance().Load();
 
         sPlayerbotAIConfig.Initialize();
 

@@ -559,6 +559,10 @@ void RandomPlayerbotFactory::CreateRandomBots()
         // Clean up orphaned entries in playerbots_guild_tasks
         PlayerbotsDatabase.DirectExecute("DELETE FROM playerbots_guild_tasks WHERE owner NOT IN (SELECT guid FROM " + characterDBName + ".characters)");
 
+        // Custom: Classless Hero HC10 - the Hero bot profiles of the characters deleted above (guids are reused)
+        PlayerbotsDatabase.DirectExecute("DELETE FROM playerbots_hero_profile WHERE guid NOT IN (SELECT guid FROM " +
+            characterDBName + ".characters)");
+
         // Clean up orphaned entries in playerbots_db_store (explicit id list, no cross-database subquery)
         PlayerbotsDatabase.DirectExecute("DELETE FROM playerbots_db_store WHERE guid NOT IN (SELECT guid FROM " + characterDBName + ".characters WHERE account NOT IN (" + botAccountIds + "))");
 
