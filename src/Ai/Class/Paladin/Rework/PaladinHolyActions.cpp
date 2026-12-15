@@ -68,11 +68,18 @@ PaladinHolyLightOnHealTargetAction::PaladinHolyLightOnHealTargetAction(Playerbot
 
 // Queued baskets outlive the tick that queued them, so re-check the widest trigger threshold (75% on the tank) and
 // the mana floor here; otherwise a stale basket could land a 2.5 s Holy Light on someone already topped up.
+// Without Flash of Light (below level 20) the trigger widens to Flash's band, and so does this check. The mana floor
+// stays Holy Light's own: it costs about four Flashes.
 bool PaladinHolyLightOnHealTargetAction::isUseful()
 {
     Unit* target = GetTarget();
-    return target && EffectiveHealthPct(target) < HOLY_LIGHT_MAX_HEALTH_PCT &&
-           AI_VALUE2(uint8, "mana", "self target") > LOW_MANA_PCT && CastOnValueAction::isUseful();
+    if (!target)
+        return false;
+
+    float const maxHealth = AI_VALUE2(uint32, "spell id", ai::paladin_holy::FLASH_OF_LIGHT) ? HOLY_LIGHT_MAX_HEALTH_PCT
+                                                                                            : FLASH_MAX_HEALTH_PCT;
+    return EffectiveHealthPct(target) < maxHealth && AI_VALUE2(uint8, "mana", "self target") > LOW_MANA_PCT &&
+           CastOnValueAction::isUseful();
 }
 
 PaladinHolyFlashOfLightOnHealTargetAction::PaladinHolyFlashOfLightOnHealTargetAction(PlayerbotAI* botAI)

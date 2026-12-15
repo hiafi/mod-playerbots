@@ -20,6 +20,8 @@ constexpr char const* HEAL_TARGET = "50,90";
 constexpr char const* LAY_ON_HANDS_TARGET = "15,15";
 // "heal cluster position" / "heal cluster count": allies below 90% within 10 yd of each other.
 constexpr char const* HAMMER_CLUSTER = "10,90";
+// "spell id" qualifier for Flash of Light. Below its learn level (20) Holy Light takes over Flash's band.
+constexpr char const* FLASH_OF_LIGHT = "flash of light";
 }  // namespace ai::paladin_holy
 
 // "Members" below are group players, bot included, alive, on the bot's map, within 40 yd and in line of sight.

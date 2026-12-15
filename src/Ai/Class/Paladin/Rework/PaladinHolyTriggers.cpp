@@ -93,6 +93,8 @@ bool PaladinHolyTrigger::FlashManaAllows(Unit* healTarget)
     return mana >= MIN_MANA_PCT && (mana >= LOW_MANA_PCT || EffectiveHealthPct(healTarget) < LOW_MANA_FLASH_HEALTH_PCT);
 }
 
+bool PaladinHolyTrigger::KnowsFlash() { return AI_VALUE2(uint32, "spell id", ai::paladin_holy::FLASH_OF_LIGHT) != 0; }
+
 bool PaladinHolyDivineShieldTrigger::IsActive()
 {
     return AI_VALUE2(uint8, "health", "self target") < DIVINE_SHIELD_HEALTH_PCT &&
@@ -185,7 +187,7 @@ bool PaladinHolyInfusionHolyLightTrigger::IsActive()
 // Rank 2 makes the next Flash of Light instant, so it also passes the movement rule
 bool PaladinHolyInfusionFlashTrigger::IsActive()
 {
-    if (!OwnsAny(PALADIN_INFUSION_OF_LIGHT))
+    if (!KnowsFlash() || !OwnsAny(PALADIN_INFUSION_OF_LIGHT))
         return false;
 
     Unit* target = HealTarget();
@@ -206,7 +208,7 @@ bool PaladinHolyDawnBeforeDuskTrigger::IsActive()
 // Divine Illumination and Avenging Wrath favor Holy Light, so the Flash buff stops promoting Flash of Light
 bool PaladinHolyLightsGraceFlashTrigger::IsActive()
 {
-    if (!OwnsAny(PALADIN_LIGHTS_GRACE_FLASH) || OwnsAura(SPELL_DIVINE_ILLUMINATION) ||
+    if (!KnowsFlash() || !OwnsAny(PALADIN_LIGHTS_GRACE_FLASH) || OwnsAura(SPELL_DIVINE_ILLUMINATION) ||
         OwnsAura(SPELL_AVENGING_WRATH) || PartyMembersBelow(FLASH_HEALTH_PCT_QUALIFIER) < 1)
         return false;
 
@@ -214,11 +216,17 @@ bool PaladinHolyLightsGraceFlashTrigger::IsActive()
     return target && EffectiveHealthPct(target) < FLASH_HEALTH_PCT && FlashManaAllows(target) && MayHardCast(target);
 }
 
+// Below level 20 there is no Flash of Light, so Holy Light also covers Flash's band, under its own mana floor. Without
+// this a heal target between 70% and 90% got nothing (the Flash line was IMPOSSIBLE), and since the heal target is the
+// most injured non-tank below 90% unless the tank is below 50%, a tank at 50-75% waited behind a DPS at 85%.
 bool PaladinHolyHolyLightTrigger::IsActive()
 {
     Unit* target = HealTarget();
     if (!target)
         return false;
+
+    if (!KnowsFlash())
+        return EffectiveHealthPct(target) < FLASH_HEALTH_PCT && ManaPct() > LOW_MANA_PCT && MayHardCast(target);
 
     float const threshold = target == Tank() ? HOLY_LIGHT_TANK_HEALTH_PCT : HOLY_LIGHT_HEALTH_PCT;
     return EffectiveHealthPct(target) < threshold && ManaPct() > LOW_MANA_PCT && MayHardCast(target);
@@ -226,6 +234,9 @@ bool PaladinHolyHolyLightTrigger::IsActive()
 
 bool PaladinHolyFlashOfLightTrigger::IsActive()
 {
+    if (!KnowsFlash())
+        return false;
+
     Unit* target = HealTarget();
     return target && EffectiveHealthPct(target) < FLASH_HEALTH_PCT && FlashManaAllows(target) && MayHardCast(target);
 }

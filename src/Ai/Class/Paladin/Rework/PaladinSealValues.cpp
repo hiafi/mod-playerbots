@@ -229,7 +229,9 @@ uint32 PaladinAuraChoiceValue::Calculate()
     uint32 firstKnown = 0;
     for (uint32 const id : preference)
     {
-        if (!bot->HasSpell(id))
+        // An aura a stronger same-type effect bounces (Devotion under Stoneskin Totem) fails every press for as long
+        // as that effect stays, so it is skipped, even as the fallback: no aura at all then stops the retries
+        if (!bot->HasSpell(id) || ai::aura::OutrankedByOtherBuff(bot, bot, id))
             continue;
 
         if (!firstKnown)
@@ -277,7 +279,8 @@ uint32 PaladinAuraSwapValue::Calculate()
         back = 0;
         for (uint32 const id : AuraPreference(spec))
         {
-            if (bot->HasSpell(id) && !ai::aura::HasAuraFromOtherCaster(bot, id))
+            if (bot->HasSpell(id) && !ai::aura::HasAuraFromOtherCaster(bot, id) &&
+                !ai::aura::OutrankedByOtherBuff(bot, bot, id))
             {
                 back = id;
                 break;
@@ -286,6 +289,11 @@ uint32 PaladinAuraSwapValue::Calculate()
     }
 
     if (!back || back == swap || !bot->HasSpell(swap) || !bot->HasSpell(back))
+        return 0;
+
+    // Future-proofing: neither press may bounce off a stronger same-type effect, or the swap trigger would retry it
+    // every tick. No swap aura is in an exclusive spell group today, so this never fires with current data.
+    if (ai::aura::OutrankedByOtherBuff(bot, bot, swap) || ai::aura::OutrankedByOtherBuff(bot, bot, back))
         return 0;
 
     // Holy holds both presses while a heal is urgent
