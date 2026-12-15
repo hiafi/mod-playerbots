@@ -23,6 +23,7 @@
 #include "JsonUtils.h"
 #include "LFGMgr.h"
 #include "HeroMechanics.h"
+#include "HunterMechanics.h"
 #include "MapMgr.h"
 #include "NewRpgInfo.h"
 #include "NewRpgStrategy.h"
@@ -1936,10 +1937,13 @@ void RandomPlayerbotMgr::PrepareAddclassCache()
 
     for (uint32 accountId : addClassTypeAccounts)
     {
-        // Custom: Classless Hero HC10 - class 10 is read too, and each Hero bot is filed under its profile class (a
-        // Hero with no profile is never a bot, so it is left out)
+        // Custom: Classless Hero HC10 - on Classless class 10 is read too, and each Hero bot is filed under its
+        // profile class (a Hero with no profile is never a bot, so it is left out)
         for (uint8 claz = CLASS_WARRIOR; claz <= CLASS_DRUID; claz++)
         {
+            if (Hero::IsHeroClass(claz) && !Hunter::IsClasslessRealm())
+                continue;
+
             QueryResult results = CharacterDatabase.Query(
                 "SELECT guid, race FROM characters "
                 "WHERE account = {} AND class = '{}' AND online = 0",

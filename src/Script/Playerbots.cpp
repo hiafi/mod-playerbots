@@ -20,6 +20,7 @@
 #include "GlobalScript.h"
 #include "GuildTaskMgr.h"
 #include "HeroProfileStore.h"
+#include "HunterMechanics.h"
 #include "PlayerScript.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotCommandScript.h"
@@ -147,10 +148,11 @@ public:
         PLAYERHOOK_ON_DELETE_FROM_DB  // Custom: Classless Hero HC10
     }) {}
 
-    // Custom: Classless Hero HC10 - a character deleted for good frees its guid, so its Hero bot profile goes too
+    // Custom: Classless Hero HC10 - a character deleted for good frees its guid, so its Hero bot profile goes too. On
+    // Classless the row is deleted even when the store did not load it (an invalid class); Classic has no rows.
     void OnPlayerDeleteFromDB(CharacterDatabaseTransaction /*trans*/, uint32 guid) override
     {
-        if (HeroProfileStore::Instance().Has(guid))
+        if (Hunter::IsClasslessRealm() || HeroProfileStore::Instance().Has(guid))
             HeroProfileStore::Instance().Remove(guid);
     }
 
