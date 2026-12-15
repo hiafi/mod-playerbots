@@ -1069,7 +1069,8 @@ void PlayerbotFactory::Randomize(bool incremental)
     pmo = sPerfMonitor.start(PERF_MON_RNDBOT, "PlayerbotFactory_Spells2");
     LOG_DEBUG("playerbots", "Initializing spells (step 2)...");
     InitAvailableSpells();
-    // Custom: Classless Hero HC10 - the kit's ranks that need a talent spell learned just above
+    // Custom: Classless Hero HC10 - kit rows that need a talent spell learned just above (spell_required, such as
+    // 25899 Greater Blessing of Sanctuary needing talent 20911); hero_ability has no ranks
     if (Hero::IsHero(bot))
         InitClassSpells();
     if (pmo)
@@ -1266,7 +1267,8 @@ void PlayerbotFactory::Refresh()
         bot->GetLevel() < sPlayerbotAIConfig.EquipAndSpecPersistenceLevel)
     {
         InitTalentsTree(true, true, true);
-        // Custom: Classless Hero HC10 - the kit's ranks that need a talent spell learned just above
+        // Custom: Classless Hero HC10 - kit rows that need a talent spell learned just above (spell_required, such as
+        // 25899 needing talent 20911)
         if (Hero::IsHero(bot))
             InitClassSpells();
     }
@@ -3643,7 +3645,8 @@ void PlayerbotFactory::InitSkills()
 
     // Custom: Classless Hero HC10 - core owns a Hero's armor, shield, weapon and Dual Wield skills (6A, 28A): give back
     // the login grants Randomize's ClearSpells took, and skip the class's armor and Dual Wield writes below. The
-    // weapon skill values still follow the profile class.
+    // weapon skill values still follow the profile class. The DK case's EnsureDualWield keys on the true class, so it
+    // never writes Dual Wield for a Hero either.
     bool const hero = Hero::IsHero(bot);
     if (hero)
         Hero::GrantLoginProficiencies(bot);

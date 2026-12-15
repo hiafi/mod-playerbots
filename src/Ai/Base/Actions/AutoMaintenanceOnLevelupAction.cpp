@@ -105,6 +105,10 @@ void AutoMaintenanceOnLevelupAction::LearnSpells(std::ostringstream* out)
     BroadcastHelper::BroadcastLevelup(botAI, bot);
     if (sPlayerbotAIConfig.AutoLearnTrainerSpells && sRandomPlayerbotMgr.IsRandomBot(bot))
         LearnTrainerSpells(out);
+    // Custom: Classless Hero HC10 - an addclass Hero bot has no class trainer (core refuses a Hero at every one), so
+    // it learns its profile kit up to the new level here; a stock addclass bot still goes to its trainer
+    else if (sPlayerbotAIConfig.AutoLearnTrainerSpells && Hero::IsHero(bot))
+        PlayerbotFactory(bot, bot->GetLevel()).InitClassSpells();
 
     if (sPlayerbotAIConfig.AutoLearnQuestSpells && sRandomPlayerbotMgr.IsRandomBot(bot))
         LearnQuestSpells(out);
