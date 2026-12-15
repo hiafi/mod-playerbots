@@ -50,8 +50,9 @@ bool IsGenericMovement(Action* action) { return dynamic_cast<MovementAction*>(ac
 
 bool IsRepositionAction(Player* bot, Action* action)
 {
-    return (bot->getClass() == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
-           (bot->getClass() == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
+    // Custom: HC10 profile class
+    return (PlayerbotAI::BotClass(bot) == CLASS_HUNTER && dynamic_cast<CastDisengageAction*>(action)) ||
+           (PlayerbotAI::BotClass(bot) == CLASS_MAGE && dynamic_cast<CastBlinkBackAction*>(action));
 }
 
 }  // namespace
@@ -115,8 +116,10 @@ float Aq40DisableAutoTargetMultiplier::GetValueInEncounter(Action* action)
     {
         if (!desired)
             return 0.0f;
-        return IsInEncounter(bot, Aq40Encounter::Twins) && bot->getClass() == CLASS_WARLOCK && bot->GetPet() ? 0.0f
-                                                                                                             : 1.0f;
+        // Custom: HC10 profile class
+        bool const twinsWarlockWithPet =
+            IsInEncounter(bot, Aq40Encounter::Twins) && PlayerbotAI::BotClass(bot) == CLASS_WARLOCK && bot->GetPet();
+        return twinsWarlockWithPet ? 0.0f : 1.0f;
     }
     return desired && action->GetTarget() == desired ? 1.0f : 0.0f;
 }
@@ -326,7 +329,7 @@ float TwinEmperorsPriestShieldOnlyEmperorTargetsMultiplier::GetValueInEncounter(
 {
     // Instant priest spells cast on anyone drain the priests' mana within about two minutes. In this fight Shield
     // and Renew are for the emperors' targets only.
-    if (IsOwnAction(action) || bot->getClass() != CLASS_PRIEST)
+    if (IsOwnAction(action) || PlayerbotAI::BotClass(bot) != CLASS_PRIEST)  // Custom: HC10 profile class
         return 1.0f;
     CastSpellAction* cast = dynamic_cast<CastSpellAction*>(action);
     if (!cast || (cast->getSpell() != "power word: shield" && cast->getSpell() != "renew"))

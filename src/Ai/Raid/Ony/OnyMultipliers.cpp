@@ -34,7 +34,8 @@ float OnyxiaPhaseThreeThreatMultiplier::GetValueInEncounter(Action* action)
     {
         // Only shaman totems are held when not aimed at her (Fire Elemental is cast on self). Attacks and
         // casts on whelps go on.
-        if (isHealer || bot->getClass() != CLASS_SHAMAN || dynamic_cast<AttackAction*>(action) ||
+        // Custom: HC10 profile class
+        if (isHealer || PlayerbotAI::BotClass(bot) != CLASS_SHAMAN || dynamic_cast<AttackAction*>(action) ||
             (target && bot->IsHostileTo(target)) || GetDpsHoldValue(bot, action) == 1.0f)
         {
             return 1.0f;

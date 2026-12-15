@@ -435,10 +435,11 @@ bool TwinEmperorsDropEmperorThreatAction::Execute(Event /*event*/)
 {
     // Healing threat reaches both emperors: at the pull a healer can take Vek'lor while the waiter's Taunt is on
     // cooldown and walk him into the casters. Anyone not meant to hold an emperor sheds it with a threat drop.
-    char const* drop = bot->getClass() == CLASS_PRIEST   ? "fade"
-                       : bot->getClass() == CLASS_HUNTER ? "feign death"
-                       : bot->getClass() == CLASS_ROGUE  ? "vanish"
-                                                         : nullptr;
+    uint8 const cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
+    char const* drop = cls == CLASS_PRIEST   ? "fade"
+                       : cls == CLASS_HUNTER ? "feign death"
+                       : cls == CLASS_ROGUE  ? "vanish"
+                                             : nullptr;
     return drop && TryCast(botAI, drop, bot);
 }
 
@@ -457,7 +458,7 @@ bool TwinEmperorsHealEmperorTargetsAction::Execute(Event /*event*/)
     if (!focus)
         return false;
     std::vector<char const*> heals;
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             if (!botAI->HasAura("weakened soul", focus))
@@ -547,7 +548,8 @@ bool EmperorVeklorWarlockVoidwalkerSacrificeAction::Execute(Event /*event*/)
 
 bool EmperorVeklorTankDemoralizingShoutAction::Execute(Event /*event*/)
 {
-    std::string const shout = bot->getClass() == CLASS_WARRIOR ? "demoralizing shout" : "demoralizing roar";
+    // Custom: HC10 profile class
+    std::string const shout = PlayerbotAI::BotClass(bot) == CLASS_WARRIOR ? "demoralizing shout" : "demoralizing roar";
     return botAI->CanCastSpell(shout, bot) && botAI->CastSpell(shout, bot);
 }
 

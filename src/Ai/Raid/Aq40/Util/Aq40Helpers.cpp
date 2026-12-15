@@ -120,7 +120,10 @@ uint32 ElapsedSinceEncounterStart(Player* bot)
     return state.encounterStart ? getMSTimeDiff(*state.encounterStart, getMSTime()) : 0;
 }
 
-bool IsPhysicalTwinDamage(Player* player) { return PlayerbotAI::IsMelee(player) || player->getClass() == CLASS_HUNTER; }
+bool IsPhysicalTwinDamage(Player* player)
+{
+    return PlayerbotAI::IsMelee(player) || PlayerbotAI::BotClass(player) == CLASS_HUNTER;  // Custom: HC10 profile class
+}
 
 Unit* PickKillTarget(Player* bot, std::vector<uint32> const& priorities)
 {
@@ -669,7 +672,7 @@ bool TryCast(PlayerbotAI* botAI, std::string const& name, Unit* target)
 
 std::string TauntSpell(Player* player)
 {
-    switch (player->getClass())
+    switch (PlayerbotAI::BotClass(player))  // Custom: HC10 profile class
     {
         case CLASS_WARRIOR:
             return "taunt";
@@ -1078,10 +1081,11 @@ void AssignSkeramPlatforms(Player* bot)
     std::vector<Player*> members = GetMembers(bot);
     auto role = [](Player* player)
     {
-        return PlayerbotAI::IsHeal(player)         ? 0u
-               : player->getClass() == CLASS_MAGE  ? 1u
-               : player->getClass() == CLASS_ROGUE ? 2u
-                                                   : 3u;
+        uint8 const cls = PlayerbotAI::BotClass(player);  // Custom: HC10 profile class
+        return PlayerbotAI::IsHeal(player) ? 0u
+               : cls == CLASS_MAGE         ? 1u
+               : cls == CLASS_ROGUE        ? 2u
+                                           : 3u;
     };
     std::array<std::array<uint32, 3>, 4> loads{};
     for (Player* member : members)
@@ -1533,7 +1537,7 @@ bool HasViscidusWaterTotem(Player* bot)
 bool ViscidusShamanNeedsCleansingTotem(Player* bot)
 {
     uint32 const cleansing = Id(Aq40Spells::SPELL_CLEANSING_TOTEM);
-    if (bot->getClass() != CLASS_SHAMAN || !bot->HasSpell(cleansing))
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN || !bot->HasSpell(cleansing))  // Custom: HC10 profile class
         return false;
     // Call of the Elements drops whatever the bar's water slot holds, so the bar must hold Cleansing too.
     ActionButton const* water = bot->GetActionButton(TOTEM_BAR_SLOT_WATER);
@@ -1612,7 +1616,8 @@ void AssignTwinRoles(Player* bot)
     // only replace a dead platform tank, rather than whoever stood nearest at the first refresh.
     auto tankPoints = [](Player* tank)
     {
-        uint8 tab = tank->getClass() == CLASS_WARRIOR ? 2 : tank->getClass() == CLASS_DEATH_KNIGHT ? 0 : 1;
+        uint8 const tankClass = PlayerbotAI::BotClass(tank);  // Custom: HC10 profile class
+        uint8 tab = tankClass == CLASS_WARRIOR ? 2 : tankClass == CLASS_DEATH_KNIGHT ? 0 : 1;
         auto tabs = AiFactory::GetPlayerSpecTabs(tank);
         auto found = tabs.find(tab);
         return found == tabs.end() ? 0u : found->second;
@@ -1620,8 +1625,9 @@ void AssignTwinRoles(Player* bot)
     std::stable_sort(botTanks.begin(), botTanks.end(),
                      [&](Player* left, Player* right)
                      {
-                         bool leftPlate = left->getClass() != CLASS_DRUID;
-                         bool rightPlate = right->getClass() != CLASS_DRUID;
+                         // Custom: HC10 profile class
+                         bool leftPlate = PlayerbotAI::BotClass(left) != CLASS_DRUID;
+                         bool rightPlate = PlayerbotAI::BotClass(right) != CLASS_DRUID;
                          if (leftPlate != rightPlate)
                              return leftPlate;
                          uint32 leftPoints = tankPoints(left), rightPoints = tankPoints(right);
@@ -1695,7 +1701,9 @@ void AssignTwinRoles(Player* bot)
     if (Group* group = bot->GetGroup())
         for (auto [icon, side] : {std::pair<uint8, uint32>{TWIN_LOCK_ICON, 1}, {TWIN_SECOND_LOCK_ICON, 0}})
             if (Player* lock = GetMember(bot, group->GetTargetIcon(icon)))
-                if (lock->getClass() == CLASS_WARLOCK && GET_PLAYERBOT_AI(lock) && !PlayerbotAI::IsTank(lock))
+                // Custom: HC10 profile class
+                if (PlayerbotAI::BotClass(lock) == CLASS_WARLOCK && GET_PLAYERBOT_AI(lock) &&
+                    !PlayerbotAI::IsTank(lock))
                     state.twinLocks[side] = lock->GetGUID();
     uint32 lorSide = TwinSideOf(state, caster.front()->GetPosition());
     if (Player* lock = GetMember(bot, state.twinLocks[lorSide]))
@@ -2009,7 +2017,8 @@ void AssignCthunTentacleKillers(Player* bot)
             !PlayerbotAI::IsMelee(member) && !PlayerbotAI::IsTank(member))
             killers.push_back(member);
     auto rank = [](Player* member) {
-        return member->getClass() == CLASS_HUNTER ? 0u : member->getClass() == CLASS_MAGE ? 1u : 2u;
+        uint8 const cls = PlayerbotAI::BotClass(member);  // Custom: HC10 profile class
+        return cls == CLASS_HUNTER ? 0u : cls == CLASS_MAGE ? 1u : 2u;
     };
     std::stable_sort(killers.begin(), killers.end(),
                      [&](Player* left, Player* right) { return rank(left) < rank(right); });
@@ -2647,7 +2656,7 @@ bool GetTwinDpsGoal(PlayerbotAI* botAI, Position& goal)
         uint32 count = 0;
         for (Player* member : GetMembers(bot))
             if (!PlayerbotAI::IsTank(member) && !PlayerbotAI::IsHeal(member) && !PlayerbotAI::IsMelee(member) &&
-                (member->getClass() == CLASS_HUNTER) == physical)
+                (PlayerbotAI::BotClass(member) == CLASS_HUNTER) == physical)  // Custom: HC10 profile class
             {
                 if (member->GetGUID() < bot->GetGUID())
                     ++slot;
@@ -2906,7 +2915,7 @@ bool GetTwinPrepullSpot(PlayerbotAI* botAI, Position& spot)
     InstanceScript* instance = bot->GetInstanceScript();
     Group* group = bot->GetGroup();
     if (bot->GetMapId() != AQ40_MAP_ID || !instance || !group || bot->IsInCombat() || !bot->IsAlive() ||
-        bot->getClass() != CLASS_WARLOCK || PlayerbotAI::IsTank(bot))
+        PlayerbotAI::BotClass(bot) != CLASS_WARLOCK || PlayerbotAI::IsTank(bot))  // Custom: HC10 profile class
         return false;
     EncounterState state = instance->GetBossState(Id(Aq40Encounter::Twins));
     if (state == IN_PROGRESS || state == DONE)

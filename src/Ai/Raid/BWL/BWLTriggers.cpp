@@ -16,7 +16,7 @@ bool BwlSuppressionDeviceTrigger::IsActive()
 {
     // Until MoP, only rogues could disarm suppression devices.
     // If raid cheats are enabled, any bot can disarm the devices.
-    if (botAI->HasCheat(BotCheatMask::raid) || bot->IsClass(CLASS_ROGUE))
+    if (botAI->HasCheat(BotCheatMask::raid) || PlayerbotAI::BotClass(bot) == CLASS_ROGUE)  // Custom: HC10 profile class
     {
         GuidVector gos = AI_VALUE(GuidVector, "nearest game objects");
         for (auto i = gos.begin(); i != gos.end(); ++i)
@@ -119,7 +119,7 @@ bool BwlNefarianPositioningTrigger::IsActive()
 
 bool BwlNefarianWildMagicTrigger::IsActive()
 {
-    return bot->getClass() == CLASS_MAGE &&
+    return PlayerbotAI::BotClass(bot) == CLASS_MAGE &&  // Custom: HC10 profile class
         bot->HasAura(static_cast<uint32>(BlackwingLairSpells::SPELL_WILD_MAGIC));
 }
 
