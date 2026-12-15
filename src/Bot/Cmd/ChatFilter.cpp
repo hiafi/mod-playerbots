@@ -120,7 +120,7 @@ public:
         if (!melee && !ranged)
             return message;
 
-        switch (bot->getClass())
+        switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
         {
             case CLASS_WARRIOR:
             case CLASS_PALADIN:
@@ -238,7 +238,7 @@ public:
         for (std::map<std::string, uint8>::iterator i = classNames.begin(); i != classNames.end(); i++)
         {
             bool isClass = msgLower.find(ToLower(i->first)) == 0;
-            if (isClass && bot->getClass() != i->second)
+            if (isClass && PlayerbotAI::BotClass(bot) != i->second)  // Custom: HC10 profile class
                 return "";
 
             found |= isClass;
@@ -388,7 +388,7 @@ private:
 
     bool MatchesSpec(Player* bot, std::string const& specPrefix)
     {
-        uint8 cls = bot->getClass();
+        uint8 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
         int specTab = AiFactory::GetPlayerSpecTab(bot);
         std::string botSpecClass;
         // For druids, specTab==1 is always feral; distinguish bear/cat at runtime by role

@@ -37,7 +37,7 @@ std::vector<uint32> WorldBuffAction::NeedWorldBuffs(Unit* unit)
     if (!bot)
         return retVec;
 
-    uint8 botClass = bot->getClass();
+    uint8 botClass = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     uint8 botLevel = bot->GetLevel();
 
     uint8 tab = AiFactory::GetPlayerSpecTab(bot);

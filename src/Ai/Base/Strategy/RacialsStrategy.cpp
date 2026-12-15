@@ -108,7 +108,7 @@ void RacialsStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
         "generic boost", { NextAction("use trinket", ACTION_NORMAL + 4) }));
 
     // Custom: Taragaman's Fang, whose target rule is its own (LeapTrinketAction)
-    if (ai::leap_trinket::IsLeapClass(bot->getClass()))
+    if (ai::leap_trinket::IsLeapClass(PlayerbotAI::BotClass(bot)))  // Custom: HC10 profile class
     {
         triggers.push_back(new TriggerNode(
             "leap trinket", { NextAction("leap trinket", ACTION_NORMAL + 4) }));

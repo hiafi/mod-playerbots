@@ -48,7 +48,7 @@ bool UnlockTradedItemAction::CanUnlockItem(Item* item)
         return false;
 
     // Ensure the bot is a rogue and has Lockpicking skill
-    if (bot->getClass() != CLASS_ROGUE || !botAI->HasSkill(SKILL_LOCKPICKING))
+    if (PlayerbotAI::BotClass(bot) != CLASS_ROGUE || !botAI->HasSkill(SKILL_LOCKPICKING))  // Custom: HC10 profile class
         return false;
 
     // Ensure the item is actually locked

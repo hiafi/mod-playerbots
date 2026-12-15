@@ -320,7 +320,7 @@ bool LfgAction::Execute(Event event)
     BotRoles role = PlayerbotAI::IsTank(requester, true)
                         ? BOT_ROLE_TANK
                         : (PlayerbotAI::IsHeal(requester, true) ? BOT_ROLE_HEALER : BOT_ROLE_DPS);
-    Classes cls = (Classes)requester->getClass();
+    Classes cls = (Classes)PlayerbotAI::BotClass(requester);  // Custom: HC10 profile class
 
     if (group)
     {
@@ -394,7 +394,7 @@ bool LfgAction::Execute(Event event)
 
             role = PlayerbotAI::IsTank(player, true) ? BOT_ROLE_TANK
                                                : (PlayerbotAI::IsHeal(player, true) ? BOT_ROLE_HEALER : BOT_ROLE_DPS);
-            cls = (Classes)player->getClass();
+            cls = (Classes)PlayerbotAI::BotClass(player);  // Custom: HC10 profile class
 
             if (allowedRoles[role] > 0)
                 allowedRoles[role]--;
@@ -414,7 +414,7 @@ bool LfgAction::Execute(Event event)
 
     role = PlayerbotAI::IsTank(bot, true) ? BOT_ROLE_TANK
                                           : (PlayerbotAI::IsHeal(bot, true) ? BOT_ROLE_HEALER : BOT_ROLE_DPS);
-    cls = (Classes)bot->getClass();
+    cls = (Classes)PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
 
     if (allowedRoles[role] == 0)
         return false;

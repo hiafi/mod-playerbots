@@ -31,7 +31,7 @@ size_t ShockadinTalentRanks(Player* bot, std::vector<uint32> const& ranks)
 
 bool ai::paladin_rework::IsShockadinBuild(Player* bot)
 {
-    if (!bot || bot->getClass() != CLASS_PALADIN)
+    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_PALADIN)  // Custom: HC10 profile class
         return false;
 
     if (bot->GetLevel() < SHOCKADIN_LEVELING_LEVEL)
@@ -47,7 +47,7 @@ bool ai::paladin_rework::IsShockadinBuild(Player* bot)
 
 bool ai::paladin_rework::HasShockadinTalents(Player* bot)
 {
-    if (!bot || bot->getClass() != CLASS_PALADIN)
+    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_PALADIN)  // Custom: HC10 profile class
         return false;
 
     for (std::vector<uint32> const& ranks : PALADIN_SHOCKADIN_TALENTS)

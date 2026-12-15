@@ -597,8 +597,9 @@ ObjectGuid ShamanLooseEnemyValue::CalculateGuid()
 
 bool ShamanRestoShamanInGroupValue::Calculate()
 {
+    // Custom: HC10 profile class
     for (Player* member : ai::group::GetGroupPlayers(bot))
-        if (member != bot && member->getClass() == CLASS_SHAMAN && member->IsAlive() &&
+        if (member != bot && PlayerbotAI::BotClass(member) == CLASS_SHAMAN && member->IsAlive() &&
             ai::group::IsInHealRange(bot, member) && AiFactory::GetPlayerSpecTab(member) == SHAMAN_TAB_RESTORATION)
             return true;
 

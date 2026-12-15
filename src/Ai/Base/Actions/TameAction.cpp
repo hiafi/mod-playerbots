@@ -424,7 +424,7 @@ bool TameAction::RenamePet(std::string const& newName)
     // Remove the current pet and (re-)cast Call Pet spell if the bot is a hunter
     bot->RemovePet(nullptr, PET_SAVE_AS_CURRENT, true);
     constexpr uint32 SPELL_CALL_PET = 883;
-    if (bot->getClass() == CLASS_HUNTER && bot->HasSpell(SPELL_CALL_PET))
+    if (PlayerbotAI::BotClass(bot) == CLASS_HUNTER && bot->HasSpell(SPELL_CALL_PET))  // Custom: HC10 profile class
         bot->CastSpell(bot, SPELL_CALL_PET, true);
 
     return true;
@@ -434,7 +434,7 @@ bool TameAction::CreateAndSetPet(uint32 creatureEntry)
 {
     Player* bot = botAI->GetBot();
     // Ensure the player is a hunter and at least level 10 (required for pets)
-    if (bot->getClass() != CLASS_HUNTER || bot->GetLevel() < 10)
+    if (PlayerbotAI::BotClass(bot) != CLASS_HUNTER || bot->GetLevel() < 10)  // Custom: HC10 profile class
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
             "tame_only_hunters_level_10", "Only level 10+ hunters can have pets.", {}));

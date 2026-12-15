@@ -5292,7 +5292,7 @@ bool ArenaTactics::moveToCenter(Battleground* bg)
     }
     uint32 Preference = 6;
 
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
         case CLASS_SHAMAN:

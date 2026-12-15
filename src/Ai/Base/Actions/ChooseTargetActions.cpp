@@ -76,7 +76,8 @@ bool DropTargetAction::Execute(Event /*event*/)
     bot->SetTarget(ObjectGuid::Empty);
     bot->SetSelection(ObjectGuid());
     botAI->ChangeEngine(BOT_STATE_NON_COMBAT);
-    if (bot->getClass() == CLASS_HUNTER) // Check for Hunter Class
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(bot) == CLASS_HUNTER) // Check for Hunter Class
     {
         Spell const* spell = bot->GetCurrentSpell(CURRENT_AUTOREPEAT_SPELL); // Get the current spell being cast by the bot
         if (spell && spell->m_spellInfo->Id == 75) //Check spell is not nullptr before accessing m_spellInfo

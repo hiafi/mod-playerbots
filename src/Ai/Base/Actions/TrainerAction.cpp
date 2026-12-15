@@ -334,7 +334,8 @@ bool BisGearAction::Execute(Event event)
         return false;
     }
 
-    if (sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass()))
+    // Custom: HC10 profile class
+    if (sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), PlayerbotAI::BotClass(bot)))
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
             "bis_pvp_refused_error", "bis is PvE only, bot is configured as PvP.", {}));
@@ -382,7 +383,7 @@ bool BisGearAction::Execute(Event event)
         }
         ilvl = static_cast<uint16>(parsed);
     }
-    uint8 cls = bot->getClass();
+    uint8 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     uint8 tab = AiFactory::GetPlayerSpecTab(bot);
     uint8 faction = bot->GetTeamId() == TEAM_ALLIANCE ? 1 : 2;
 

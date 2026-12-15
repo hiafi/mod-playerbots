@@ -74,7 +74,7 @@ bool CastSunderArmorAction::isUseful()
                 continue;
             }
 
-            if (member->getClass() == CLASS_WARRIOR &&
+            if (PlayerbotAI::BotClass(member) == CLASS_WARRIOR &&  // Custom: HC10 profile class
                 PlayerbotAI::IsTank(member, false))
                 return false;
         }

@@ -4593,7 +4593,7 @@ std::vector<WorldLocation> TravelMgr::GetValidQuestGiverLocations(Player* bot)
 
     int32 botLevel = (int32)bot->GetLevel();
     uint32 raceMask = bot->getRaceMask();
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     int32 lowLevelDiff = sWorld->getIntConfig(CONFIG_QUEST_LOW_LEVEL_HIDE_DIFF);
 
     for (auto const& cand : teamIt->second)

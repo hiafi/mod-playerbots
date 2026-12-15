@@ -7,6 +7,7 @@
 #include "Talentspec.h"
 #include "Event.h"
 #include "Player.h"
+#include "PlayerbotAI.h"
 #include "SpellMgr.h"
 #include "World.h"
 
@@ -64,13 +65,13 @@ TalentSpec::TalentSpec(TalentSpec* base, std::string const link)
 
 TalentSpec::TalentSpec(Player* bot)
 {
-    GetTalents(bot->getClassMask());
+    GetTalents((1 << (PlayerbotAI::BotClass(bot) - 1)));  // Custom: HC10 profile class
     ReadTalents(bot);
 }
 
 TalentSpec::TalentSpec(Player* bot, std::string const link)
 {
-    GetTalents(bot->getClassMask());
+    GetTalents((1 << (PlayerbotAI::BotClass(bot) - 1)));  // Custom: HC10 profile class
     ReadTalents(link);
 }
 

@@ -118,7 +118,7 @@ std::string ChangeTalentsAction::SpecLink()
 
 std::string ChangeTalentsAction::SpecList()
 {
-    int cls = bot->getClass();
+    int cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     int specFound = 0;
     std::ostringstream out;
     for (int specNo = 0; specNo < MAX_SPECNO; ++specNo)
@@ -146,7 +146,7 @@ std::string ChangeTalentsAction::SpecList()
 
 std::string ChangeTalentsAction::SpecPick(std::string param)
 {
-    int cls = bot->getClass();
+    int cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     // int specFound = 0; //not used, line marked for removal.
     for (int specNo = 0; specNo < MAX_SPECNO; ++specNo)
     {
@@ -173,7 +173,7 @@ std::string ChangeTalentsAction::SpecPick(std::string param)
 
 std::string ChangeTalentsAction::SpecApply(std::string param)
 {
-    int cls = bot->getClass();
+    int cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     std::ostringstream out;
     std::vector<std::vector<uint32>> parsedSpecLink = PlayerbotAIConfig::ParseTempTalentsOrder(cls, param);
     if (parsedSpecLink.size() == 0)

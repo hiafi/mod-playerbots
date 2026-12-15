@@ -141,7 +141,8 @@ bool PullStrategy::CanDoPullAction(Unit* target)
     if (!target->IsInWorld() || target->GetMapId() != bot->GetMapId())
         return false;
 
-    if (bot->getClass() != CLASS_DRUID && bot->getClass() != CLASS_PALADIN &&
+    // Custom: HC10 profile class
+    if (PlayerbotAI::BotClass(bot) != CLASS_DRUID && PlayerbotAI::BotClass(bot) != CLASS_PALADIN &&
         GetPullActionName() == "shoot" && !bot->GetItemByPos(INVENTORY_SLOT_BAG_0, EQUIPMENT_SLOT_RANGED))
     {
         return false;

@@ -29,9 +29,13 @@ namespace ai::blessing
     inline bool IsHumanPaladin(ObjectGuid guid)
     {
         Player* player = ObjectAccessor::FindPlayer(guid);
-        // Custom: a human Hero that cast a blessing is a human caster too, so bots don't overwrite its blessings
-        return player && (player->getClass() == CLASS_PALADIN || Hero::IsHero(player)) &&
-               GET_PLAYERBOT_AI(player) == nullptr;
+        // Custom: a human Hero that cast a blessing is a human caster too, so bots don't overwrite its blessings; a
+        // Hero bot is never human (HC10 profile class)
+        if (!player)
+            return false;
+
+        uint8 const cls = PlayerbotAI::BotClass(player);
+        return (cls == CLASS_PALADIN || cls == Hero::CLASS_HERO) && GET_PLAYERBOT_AI(player) == nullptr;
     }
 
     // Maps a blessing category to the AuraType that carries its primary stat effect.

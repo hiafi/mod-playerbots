@@ -451,6 +451,13 @@ public:
     void ReInitCurrentEngine();
     void Reset(bool full = false);
     void LeaveOrDisbandGroup();
+    // Custom: Classless Hero HC10 - the class a bot plays as: getClass() for every stock class, the stored profile
+    // class for a Hero (class 10) bot, and 10 for a Hero with no profile (a human Hero). 0 for no player.
+    static uint8 BotClass(Player const* player);
+    // Same for an offline character: its class as stored (characters.class, the character cache) and its guid
+    static uint8 BotClassByGuid(ObjectGuid::LowType guid, uint8 realClass);
+    // The main power of the class BotClass names (a Hero's own main power is always mana)
+    static Powers BotPowerType(Player const* player);
     static bool IsTank(Player* player, bool bySpec = false);
     static bool IsHeal(Player* player, bool bySpec = false);
     static bool IsDps(Player* player, bool bySpec = false);

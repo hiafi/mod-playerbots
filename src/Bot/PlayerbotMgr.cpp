@@ -103,11 +103,11 @@ void PlayerbotHolder::AddPlayerBot(ObjectGuid playerGuid, uint32 masterAccountId
     WorldSession* masterSession = masterAccountId ? sWorldSessionMgr->FindSession(masterAccountId) : nullptr;
     Player* masterPlayer = masterSession ? masterSession->GetPlayer() : nullptr;
 
-    // Custom: a Hero (class 10) has no bot AI until HC10, so no path (add, addaccount, login, autologin) logs one in
-    // as a bot; random and addclass bots are never Heroes
+    // Custom: a Hero (class 10) has bot AI only through a stored profile class (HC10, the Classless realm's Hero bots),
+    // so no path (add, addaccount, login, autologin) logs any other Hero in as a bot
     if (CharacterCacheEntry const* cache = sCharacterCache->GetCharacterCacheByGuid(playerGuid))
     {
-        if (Hero::IsHeroClass(cache->Class))
+        if (Hero::IsHeroClass(PlayerbotAI::BotClassByGuid(playerGuid.GetCounter(), cache->Class)))
         {
             if (masterSession)
                 ChatHandler(masterSession).SendSysMessage("A Hero can't be a bot yet.");
@@ -1584,7 +1584,7 @@ uint32 PlayerbotHolder::GetPlayerbotsCountByClass(uint32 cls)
     for (PlayerBotMap::const_iterator it = GetPlayerBotsBegin(); it != GetPlayerBotsEnd(); ++it)
     {
         Player* const bot = it->second;
-        if (bot && bot->IsInWorld() && bot->getClass() == cls)
+        if (bot && bot->IsInWorld() && PlayerbotAI::BotClass(bot) == cls)  // Custom: HC10 profile class
         {
             count++;
         }

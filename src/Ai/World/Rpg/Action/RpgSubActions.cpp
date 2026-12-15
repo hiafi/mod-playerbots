@@ -317,7 +317,7 @@ bool RpgHealAction::Execute(Event /*event*/)
 {
     bool retVal = false;
 
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             retVal = botAI->DoSpecificAction("lesser heal on party", Event(), true);

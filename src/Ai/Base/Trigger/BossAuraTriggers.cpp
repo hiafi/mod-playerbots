@@ -13,7 +13,7 @@
 bool BossFireResistanceTrigger::IsActive()
 {
     // Check if bot is paladin first: cheap check that filters out most of the raid
-    if (bot->getClass() != CLASS_PALADIN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_PALADIN)  // Custom: HC10 profile class
         return false;
 
     // Check boss and it is alive
@@ -51,7 +51,7 @@ bool BossFireResistanceTrigger::IsActive()
             continue;
 
         // Check if the member is a paladin
-        if (member->getClass() == CLASS_PALADIN)
+        if (PlayerbotAI::BotClass(member) == CLASS_PALADIN)  // Custom: HC10 profile class
         {
             // Return true only if the current bot is the first alive paladin
             return member == bot;
@@ -64,7 +64,7 @@ bool BossFireResistanceTrigger::IsActive()
 bool BossFrostResistanceTrigger::IsActive()
 {
     // Check if bot is paladin first: cheap check that filters out most of the raid
-    if (bot->getClass() != CLASS_PALADIN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_PALADIN)  // Custom: HC10 profile class
         return false;
 
     // Check boss and it is alive
@@ -102,7 +102,7 @@ bool BossFrostResistanceTrigger::IsActive()
             continue;
 
         // Check if the member is a paladin
-        if (member->getClass() == CLASS_PALADIN)
+        if (PlayerbotAI::BotClass(member) == CLASS_PALADIN)  // Custom: HC10 profile class
         {
             // Return true only if the current bot is the first alive paladin
             return member == bot;
@@ -115,7 +115,7 @@ bool BossFrostResistanceTrigger::IsActive()
 bool BossNatureResistanceTrigger::IsActive()
 {
     // Check if bot is hunter first: cheap check that filters out most of the raid
-    if (bot->getClass() != CLASS_HUNTER)
+    if (PlayerbotAI::BotClass(bot) != CLASS_HUNTER)  // Custom: HC10 profile class
         return false;
 
     // Check if bot is alive
@@ -156,7 +156,7 @@ bool BossNatureResistanceTrigger::IsActive()
             continue;
 
         // Check if the member is a hunter
-        if (member->getClass() == CLASS_HUNTER)
+        if (PlayerbotAI::BotClass(member) == CLASS_HUNTER)  // Custom: HC10 profile class
         {
             // Return true only if the current bot is the first alive hunter
             return member == bot;
@@ -169,7 +169,7 @@ bool BossNatureResistanceTrigger::IsActive()
 bool BossShadowResistanceTrigger::IsActive()
 {
     // Check if bot is paladin first: cheap check that filters out most of the raid
-    if (bot->getClass() != CLASS_PALADIN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_PALADIN)  // Custom: HC10 profile class
         return false;
 
     // Check boss and it is alive
@@ -207,7 +207,7 @@ bool BossShadowResistanceTrigger::IsActive()
             continue;
 
         // Check if the member is a paladin
-        if (member->getClass() == CLASS_PALADIN)
+        if (PlayerbotAI::BotClass(member) == CLASS_PALADIN)  // Custom: HC10 profile class
         {
             // Return true only if the current bot is the first alive paladin
             return member == bot;

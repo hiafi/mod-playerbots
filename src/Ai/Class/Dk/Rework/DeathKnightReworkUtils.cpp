@@ -18,7 +18,7 @@ namespace ai::dk_rework
 
 bool IsTankBuild(Player* player)
 {
-    if (!player || player->getClass() != CLASS_DEATH_KNIGHT)
+    if (!player || PlayerbotAI::BotClass(player) != CLASS_DEATH_KNIGHT)  // Custom: HC10 profile class
         return false;
 
     if (player->HasAura(SPELL_BLOOD_PRESENCE))
@@ -29,7 +29,7 @@ bool IsTankBuild(Player* player)
 
 uint32 PremadeSlot(Player* bot)
 {
-    if (!bot || bot->getClass() != CLASS_DEATH_KNIGHT)
+    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_DEATH_KNIGHT)  // Custom: HC10 profile class
         return NO_PREMADE_SLOT;
 
     // The stored value is the premade slot + 1 (PlayerbotFactory stores it at creation and on a spec change)
@@ -62,7 +62,7 @@ uint32 PremadeSlot(Player* bot)
 
 void EnsureDualWield(Player* bot)
 {
-    if (!bot || bot->getClass() != CLASS_DEATH_KNIGHT)
+    if (!bot || PlayerbotAI::BotClass(bot) != CLASS_DEATH_KNIGHT)  // Custom: HC10 profile class
         return;
 
     bot->SetSkill(SKILL_DUAL_WIELD, 0, 1, 1);

@@ -70,14 +70,15 @@ bool IsDisallowedFoodState(Player* bot)
     if (bot->HasUnitState(UNIT_STATE_LOST_CONTROL))
         return true;
 
-    if (bot->getClass() == CLASS_DRUID)
+    if (PlayerbotAI::BotClass(bot) == CLASS_DRUID)  // Custom: HC10 profile class
     {
         ShapeshiftForm form = bot->GetShapeshiftForm();
         return form == FORM_TRAVEL || form == FORM_AQUA || form == FORM_FLIGHT || form == FORM_FLIGHT_EPIC ||
                form == FORM_BEAR || form == FORM_DIREBEAR || form == FORM_CAT;
     }
 
-    return bot->getClass() == CLASS_PRIEST && bot->GetShapeshiftForm() == FORM_SPIRITOFREDEMPTION;
+    // Custom: HC10 profile class
+    return PlayerbotAI::BotClass(bot) == CLASS_PRIEST && bot->GetShapeshiftForm() == FORM_SPIRITOFREDEMPTION;
 }
 } // end anonymous namespace
 

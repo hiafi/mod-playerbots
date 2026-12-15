@@ -41,7 +41,7 @@ constexpr uint32 SPELL_CAT_FORM = 768;
 
 AiObjectContext* AiFactory::createAiObjectContext(Player* player, PlayerbotAI* botAI)
 {
-    switch (player->getClass())
+    switch (PlayerbotAI::BotClass(player))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             return new PriestAiObjectContext(botAI);
@@ -90,7 +90,7 @@ uint8 AiFactory::GetPlayerSpecTab(Player* bot)
     {
         uint8 tab = 0;
 
-        switch (bot->getClass())
+        switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
         {
             case CLASS_MAGE:
                 tab = MAGE_TAB_FROST;
@@ -128,7 +128,7 @@ std::map<uint8, uint32> AiFactory::GetPlayerSpecTabs(Player* bot)
         if (!talentInfo)
             continue;
 
-        uint32 const* talentTabIds = GetTalentTabPages(bot->getClass());
+        uint32 const* talentTabIds = GetTalentTabPages(PlayerbotAI::BotClass(bot));  // Custom: HC10 profile class
 
         SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
         int rank = spellInfo ? spellInfo->GetRank() : 1;
@@ -147,7 +147,7 @@ BotRoles AiFactory::GetPlayerRoles(Player* player)
     BotRoles role = BOT_ROLE_NONE;
     uint8 tab = GetPlayerSpecTab(player);
 
-    switch (player->getClass())
+    switch (PlayerbotAI::BotClass(player))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             if (tab == PRIEST_TAB_SHADOW)
@@ -209,7 +209,7 @@ std::string AiFactory::GetPlayerSpecName(Player* player)
 {
     std::string specName;
     int tab = GetPlayerSpecTab(player);
-    switch (player->getClass())
+    switch (PlayerbotAI::BotClass(player))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             if (tab == PRIEST_TAB_SHADOW)
@@ -310,7 +310,7 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
 
     engine->addStrategy("formation", false);
 
-    switch (player->getClass())
+    switch (PlayerbotAI::BotClass(player))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             if (tab == PRIEST_TAB_SHADOW)
@@ -471,7 +471,7 @@ void AiFactory::AddDefaultCombatStrategies(Player* player, PlayerbotAI* const fa
             engine->addStrategy("dps assist", false);
             engine->removeStrategy("threat", false);
 
-            switch (player->getClass())
+            switch (PlayerbotAI::BotClass(player))  // Custom: HC10 profile class
             {
                 case CLASS_PRIEST:
                 {
@@ -556,7 +556,7 @@ void AiFactory::AddDefaultNonCombatStrategies(Player* player, PlayerbotAI* const
 {
     uint8 tab = GetPlayerSpecTab(player);
 
-    switch (player->getClass())
+    switch (PlayerbotAI::BotClass(player))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             nonCombatEngine->addStrategiesNoInit("dps assist", "cure", "rshadow", nullptr);

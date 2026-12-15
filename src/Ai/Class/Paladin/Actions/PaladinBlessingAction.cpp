@@ -32,9 +32,10 @@ RoleProfile ResolveRoleProfile(Player* player)
     if (!player)
         return ROLE_CASTER;
 
-    // Custom: a human Hero (bots are never Heroes) gets the profile of its decision 34A role; it always has mana, so
-    // a Hero tank takes the druid tank row (Wisdom last) and a melee Hero the hybrid one
-    if (Hero::IsHero(player))
+    // Custom: a human Hero (a Hero bot answers as its profile class, HC10) gets the profile of its decision 34A role;
+    // it always has mana, so a Hero tank takes the druid tank row (Wisdom last) and a melee Hero the hybrid one
+    uint8 const cls = PlayerbotAI::BotClass(player);
+    if (cls == Hero::CLASS_HERO)
     {
         if (Hero::IsTankNow(player))
             return ROLE_DRUID_TANK;
@@ -42,7 +43,7 @@ RoleProfile ResolveRoleProfile(Player* player)
         return Hero::IsMeleeNow(player) ? ROLE_HYBRID_DPS : ROLE_CASTER;
     }
 
-    switch (player->getClass())
+    switch (cls)
     {
         case CLASS_WARRIOR:
         case CLASS_DEATH_KNIGHT:
@@ -128,11 +129,11 @@ void PaladinBlessingPlanner::ProcessMember(
             _coverage[unit->GetGUID()] = ai::blessing::scanBlessingAuras(unit, _humanCaster);
     };
 
-    if (member->getClass() == CLASS_PRIEST &&
+    if (PlayerbotAI::BotClass(member) == CLASS_PRIEST &&  // Custom: HC10 profile class
         (member->HasAura(SPELL_RENEWED_HOPE_R1) || member->HasAura(SPELL_RENEWED_HOPE_R2)))
         renewedHopePresent = true;
 
-    if (member->getClass() == CLASS_PALADIN)
+    if (PlayerbotAI::BotClass(member) == CLASS_PALADIN)  // Custom: HC10 profile class
     {
         PlayerbotAI* memberAI = GET_PLAYERBOT_AI(member);
         PaladinFlags flags;

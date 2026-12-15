@@ -77,7 +77,7 @@ float NazanKeepTremorTotemMultiplier::GetValue(Action* action)
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    if (bot->getClass() != CLASS_SHAMAN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN)  // Custom: HC10 profile class
         return 1.0f;
 
     if (!dynamic_cast<CastStrengthOfEarthTotemAction*>(action) &&
@@ -97,7 +97,7 @@ float NazanSetFireResistanceTotemMultiplier::GetValue(Action* action)
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    if (bot->getClass() != CLASS_SHAMAN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN)  // Custom: HC10 profile class
         return 1.0f;
 
     if (!dynamic_cast<CastCleansingTotemAction*>(action) &&
@@ -117,7 +117,7 @@ float NazanSetFireResistanceAuraMultiplier::GetValue(Action* action)
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    if (bot->getClass() != CLASS_PALADIN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_PALADIN)  // Custom: HC10 profile class
         return 1.0f;
 
     if (!dynamic_cast<CastDevotionAuraAction*>(action) &&

@@ -470,7 +470,8 @@ float CheckMountStateAction::CalculateDismountDistance() const
     // a real player would be riding toward enemy mashing the charge key but the bots won't cast charge while mounted.
     bool isMelee = PlayerbotAI::IsMelee(bot);
     float dismountDistance = isMelee ? sPlayerbotAIConfig.MeleeDistance + 2.0f : sPlayerbotAIConfig.SpellDistance + 2.0f;
-    return bot->getClass() == CLASS_WARRIOR ? std::max(18.0f, dismountDistance) : dismountDistance;
+    // Custom: HC10 profile class
+    return PlayerbotAI::BotClass(bot) == CLASS_WARRIOR ? std::max(18.0f, dismountDistance) : dismountDistance;
 }
 
 float CheckMountStateAction::CalculateMountDistance() const

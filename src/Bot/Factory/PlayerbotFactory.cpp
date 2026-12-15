@@ -427,7 +427,7 @@ std::vector<PlayerbotFactory::WeightedProfessionPair> PlayerbotFactory::GetClass
 {
     // Crafting rework: every bot gets all three gathering skills for free, so the pairs are two crafting
     // professions. Weights per class add up to 100.
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_WARRIOR:
             return {{SKILL_BLACKSMITHING, SKILL_ENGINEERING, 30},
@@ -1260,7 +1260,7 @@ void PlayerbotFactory::InitConsumables()
     uint8 specTab = AiFactory::GetPlayerSpecTab(bot);
     std::vector<std::pair<uint32, uint32>> items;
 
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
         {
@@ -1641,7 +1641,7 @@ void PlayerbotFactory::InitPet()
 
     if (!pet)
     {
-        if (bot->getClass() != CLASS_HUNTER || bot->GetLevel() < 10)
+        if (PlayerbotAI::BotClass(bot) != CLASS_HUNTER || bot->GetLevel() < 10)  // Custom: HC10 profile class
             return;
 
         Map* map = bot->GetMap();
@@ -1800,8 +1800,10 @@ void PlayerbotFactory::ClearSkills()
 
 void PlayerbotFactory::ClearEverything()
 {
-    bot->GiveLevel(bot->getClass() == CLASS_DEATH_KNIGHT ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL)
-                                                         : sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL));
+    // Custom: HC10 profile class
+    bot->GiveLevel(PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT
+                       ? sWorld->getIntConfig(CONFIG_START_HEROIC_PLAYER_LEVEL)
+                       : sWorld->getIntConfig(CONFIG_START_PLAYER_LEVEL));
     bot->SetUInt32Value(PLAYER_XP, 0);
     LOG_INFO("playerbots", "Resetting player...");
     bot->resetTalents(true);
@@ -1857,7 +1859,7 @@ void PlayerbotFactory::ResetQuests()
 uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_template /*true*/, bool reset /*false*/)
 {
     uint32 specTab;
-    uint8 cls = bot->getClass();
+    uint8 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     std::map<uint8, uint32> tabs = AiFactory::GetPlayerSpecTabs(bot);
     uint32 total_tabs = tabs[0] + tabs[1] + tabs[2];
     // Rework: a Death Knight keeps its premade slot (6.0 / 6.1 the Blood builds, 6.2 / 6.3 the Frost ones) at any
@@ -1899,15 +1901,16 @@ uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_temp
         if (ai::shaman_rework::IsTankBuild(bot))
             specTab = ai::shaman_rework::ENH_TANK_SPEC_SLOT;
         // Rework: Bestial Fury keeps the bear DPS link (slot 7) at any level
-        else if (bot->getClass() == CLASS_DRUID && specTab == DRUID_TAB_FERAL && ai::druid_rework::IsBearDpsBuild(bot))
+        else if (PlayerbotAI::BotClass(bot) == CLASS_DRUID && specTab == DRUID_TAB_FERAL &&
+                 ai::druid_rework::IsBearDpsBuild(bot))
             specTab = 7;
         // Rework: a bot on the shockadin link (a Holy column-3 talent, taken at level 10) keeps it at any level; the
         // Holy tab alone would top it up from the healer link (slot 0). Any rank counts here, not the stricter
         // IsShockadinBuild: the talents read here are the previous level's
-        else if (bot->getClass() == CLASS_PALADIN && specTab == PALADIN_TAB_HOLY &&
+        else if (PlayerbotAI::BotClass(bot) == CLASS_PALADIN && specTab == PALADIN_TAB_HOLY &&
                  ai::paladin_rework::HasShockadinTalents(bot))
             specTab = ai::paladin_rework::SHOCKADIN_SPEC_SLOT;
-        else if (bot->getClass() == CLASS_DRUID && specTab == DRUID_TAB_FERAL && bot->GetLevel() >= 20)
+        else if (PlayerbotAI::BotClass(bot) == CLASS_DRUID && specTab == DRUID_TAB_FERAL && bot->GetLevel() >= 20)
         {
             // Rework: a bear is the build with Elder Hide, not Thick Hide
             bool isCat = !ai::druid_rework::IsBearBuild(bot);
@@ -2000,9 +2003,9 @@ void PlayerbotFactory::InitTalentsBySpecNo(Player* bot, int specNo, bool reset)
     {
         bot->resetTalents(true);
     }
-    uint32 cls = bot->getClass();
+    uint32 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     int startLevel = bot->GetLevel();
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     std::unordered_map<uint32, std::vector<TalentEntry const*>> spells_row;
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
@@ -2093,7 +2096,7 @@ void PlayerbotFactory::InitTalentsByParsedSpecLink(Player* bot, std::vector<std:
     {
         bot->resetTalents(true);
     }
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     std::unordered_map<uint32, std::vector<TalentEntry const*>> spells_row;
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
@@ -2238,7 +2241,7 @@ bool PlayerbotFactory::CanEquipArmor(ItemTemplate const* proto)
 
 bool PlayerbotFactory::CheckItemStats(uint8 sp, uint8 ap, uint8 tank)
 {
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
         case CLASS_MAGE:
@@ -2301,7 +2304,7 @@ void PlayerbotFactory::AddItemStats(uint32 mod, uint8& sp, uint8& ap, uint8& tan
 
 bool PlayerbotFactory::CanEquipWeapon(ItemTemplate const* proto)
 {
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_PRIEST:
             if (proto->SubClass != ITEM_SUBCLASS_WEAPON_STAFF && proto->SubClass != ITEM_SUBCLASS_WEAPON_WAND &&
@@ -2586,9 +2589,12 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
     uint32 blevel = bot->GetLevel();
     int32 delta = std::min(blevel, 10u);
 
-    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), bot->getClass());
+    // Custom: HC10 profile class
+    bool isPvp = sRandomPlayerbotMgr.IsSpecPvp(bot->GetGUID().GetCounter(), PlayerbotAI::BotClass(bot));
     // Rework: a Warrior who is not Protection holds weapons only (the tab test AiFactory uses for "prot")
-    bool const warriorWeaponsOnly = bot->getClass() == CLASS_WARRIOR && !ai::warrior_rework::IsProtBuild(bot);
+    // Custom: HC10 profile class
+    bool const warriorWeaponsOnly =
+        PlayerbotAI::BotClass(bot) == CLASS_WARRIOR && !ai::warrior_rework::IsProtBuild(bot);
 
     StatsWeightCalculator calculator(bot);
     if (isPvp)
@@ -2769,7 +2775,8 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
                         if (proto->Class == ITEM_CLASS_WEAPON && !CanEquipWeapon(proto))
                             continue;
 
-                        if (slot == EQUIPMENT_SLOT_OFFHAND && bot->getClass() == CLASS_ROGUE &&
+                        // Custom: HC10 profile class
+                        if (slot == EQUIPMENT_SLOT_OFFHAND && PlayerbotAI::BotClass(bot) == CLASS_ROGUE &&
                             proto->Class != ITEM_CLASS_WEAPON)
                             continue;
 
@@ -2807,7 +2814,8 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
 
             if (cur_score > 0.0f && proto && proto->Class == ITEM_CLASS_ARMOR && sPlayerbotAIConfig.PreferClassArmorType)
             {
-                uint8 preferredArmorType = GetPreferredArmorType(bot->getClass());
+                // Custom: HC10 profile class
+                uint8 preferredArmorType = GetPreferredArmorType(PlayerbotAI::BotClass(bot));
                 if (preferredArmorType != 0 && proto->SubClass == preferredArmorType)
                     cur_score *= 3.0f;  // 3x multiplier for preferred armor type
             }
@@ -2928,7 +2936,8 @@ void PlayerbotFactory::InitEquipment(bool incremental, bool second_chance)
 
                 if (cur_score > 0.0f && proto && proto->Class == ITEM_CLASS_ARMOR && sPlayerbotAIConfig.PreferClassArmorType)
                 {
-                    uint8 preferredArmorType = GetPreferredArmorType(bot->getClass());
+                    // Custom: HC10 profile class
+                    uint8 preferredArmorType = GetPreferredArmorType(PlayerbotAI::BotClass(bot));
                     if (preferredArmorType != 0 && proto->SubClass == preferredArmorType)
                         cur_score *= 3.0f;  // 3x multiplier for preferred armor type
                 }
@@ -3958,7 +3967,7 @@ void PlayerbotFactory::InitSpecialSpells()
 
 void PlayerbotFactory::InitTalents(uint32 specNo)
 {
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     std::map<uint32, std::vector<TalentEntry const*>> spells;
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
@@ -4019,10 +4028,10 @@ void PlayerbotFactory::InitTalentsByTemplate(uint32 specTab)
     // {
     //     return;
     // }
-    uint32 cls = bot->getClass();
+    uint32 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     int startLevel = bot->GetLevel();
     uint32 specIndex = sPlayerbotAIConfig.RandomClassSpecIndex[cls][specTab];
-    uint32 classMask = bot->getClassMask();
+    uint32 classMask = (1 << (PlayerbotAI::BotClass(bot) - 1));  // Custom: HC10 profile class
     std::unordered_map<uint32, std::vector<TalentEntry const*>> spells_row;
     for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
     {
@@ -4269,7 +4278,7 @@ void PlayerbotFactory::InitAmmo()
     if (!PlayerbotAI::NeedsAmmo(bot))
         return;
 
-    uint8 const botClass = bot->getClass();
+    uint8 const botClass = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
     if (botClass != CLASS_HUNTER && botClass != CLASS_ROGUE && botClass != CLASS_WARRIOR)
         return;
 
@@ -4689,7 +4698,7 @@ static void AddGroupBuffReagents(Player* bot, std::vector<std::pair<uint32, uint
 void PlayerbotFactory::InitReagents()
 {
     std::vector<std::pair<uint32, uint32>> items;
-    switch (bot->getClass())
+    switch (PlayerbotAI::BotClass(bot))  // Custom: HC10 profile class
     {
         case CLASS_DEATH_KNIGHT:
         if (level >= 56)

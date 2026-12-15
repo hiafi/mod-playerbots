@@ -25,7 +25,7 @@ float SethekkProphetKeepTremorTotemMultiplier::GetValue(Action* action)
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    if (bot->getClass() != CLASS_SHAMAN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN)  // Custom: HC10 profile class
         return 1.0f;
 
     if (!dynamic_cast<CastStrengthOfEarthTotemAction*>(action) &&
@@ -44,7 +44,8 @@ float AnzuControlSpellCastingWithSpellBombMultiplier::GetValue(Action* action)
     if (!dynamic_cast<CastSpellAction*>(action))
         return 1.0f;
 
-    if (bot->getPowerType() != POWER_MANA || PlayerbotAI::IsTank(bot))
+    // Custom: HC10 - a Hero's own main power is always mana; a Hero bot reads its profile class's
+    if (PlayerbotAI::BotPowerType(bot) != POWER_MANA || PlayerbotAI::IsTank(bot))
         return 1.0f;
 
     if (!bot->HasAura(Id(SethSpells::SPELL_SPELL_BOMB)))
@@ -66,7 +67,7 @@ float TalonKingIkissDelayBloodlustAndHeroismMultiplier::GetValue(Action* action)
     if (botAI->GetState() == BOT_STATE_NON_COMBAT)
         return 1.0f;
 
-    if (bot->getClass() != CLASS_SHAMAN)
+    if (PlayerbotAI::BotClass(bot) != CLASS_SHAMAN)  // Custom: HC10 profile class
         return 1.0f;
 
     if (!dynamic_cast<CastHeroismAction*>(action) &&
