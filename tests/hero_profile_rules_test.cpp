@@ -52,11 +52,74 @@ namespace
         CHECK(ProfilePowerType(CLASS_MAGE, FORM_CAT) == POWER_MANA);
         CHECK(ProfilePowerType(CLASS_HERO, FORM_BEAR) == POWER_MANA);
     }
+
+    // Ruling 109A, every profile class and spec tab (tab order as the module's *_TABS enums)
+    void TestProfileFocus()
+    {
+        using Hero::StatFocus;
+
+        struct Row
+        {
+            uint8 cls;
+            StatFocus tabs[3];
+        };
+
+        constexpr StatFocus S = StatFocus::Strength;
+        constexpr StatFocus A = StatFocus::Agility;
+        constexpr StatFocus I = StatFocus::Intellect;
+        constexpr StatFocus P = StatFocus::Spirit;
+
+        Row const rows[] = {
+            {CLASS_WARRIOR, {S, S, S}},       // Arms, Fury, Protection
+            {CLASS_PALADIN, {P, S, S}},       // Holy, Protection, Retribution
+            {CLASS_HUNTER, {A, A, A}},        // Beast Mastery, Marksmanship, Survival
+            {CLASS_ROGUE, {A, A, A}},         // Assassination, Combat, Subtlety
+            {CLASS_PRIEST, {P, P, I}},        // Discipline, Holy, Shadow
+            {CLASS_DEATH_KNIGHT, {S, S, S}},  // Blood, Frost, Unholy
+            {CLASS_SHAMAN, {I, A, P}},        // Elemental, Enhancement, Restoration
+            {CLASS_MAGE, {I, I, I}},          // Arcane, Fire, Frost
+            {CLASS_WARLOCK, {I, I, I}},       // Affliction, Demonology, Destruction
+            {CLASS_DRUID, {I, A, P}},         // Balance, Feral, Restoration
+        };
+
+        for (Row const& row : rows)
+            for (uint8 tab = 0; tab < 3; ++tab)
+                CHECK(ProfileFocus(row.cls, tab) == row.tabs[tab]);
+
+        // Every valid profile class answers a real focus (never None, never Hybrid) for each tab
+        for (uint32 cls = CLASS_WARRIOR; cls <= CLASS_DRUID; ++cls)
+        {
+            if (!IsValidProfileClass(cls))
+                continue;
+
+            for (uint8 tab = 0; tab < 3; ++tab)
+            {
+                StatFocus const focus = ProfileFocus(uint8(cls), tab);
+                CHECK(focus != StatFocus::None && focus != StatFocus::Hybrid);
+            }
+        }
+
+        // An invalid profile class or spec tab picks nothing
+        CHECK(ProfileFocus(0, 0) == StatFocus::None);
+        CHECK(ProfileFocus(CLASS_HERO, 0) == StatFocus::None);
+        CHECK(ProfileFocus(12, 1) == StatFocus::None);
+        CHECK(ProfileFocus(255, 2) == StatFocus::None);
+        CHECK(ProfileFocus(CLASS_MAGE, 3) == StatFocus::None);
+        CHECK(ProfileFocus(CLASS_WARRIOR, 255) == StatFocus::None);
+
+        // The wire ids of the focus (CABL protocol, characters DB) are the enum values
+        CHECK(uint8(StatFocus::Strength) == 1);
+        CHECK(uint8(StatFocus::Agility) == 2);
+        CHECK(uint8(StatFocus::Intellect) == 3);
+        CHECK(uint8(StatFocus::Spirit) == 4);
+        CHECK(uint8(StatFocus::Hybrid) == 5);
+    }
 }
 
 int main()
 {
     TestIsValidProfileClass();
     TestProfilePowerType();
+    TestProfileFocus();
     return Report("hero_profile_rules_test");
 }

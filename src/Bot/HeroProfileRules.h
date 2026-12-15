@@ -8,8 +8,10 @@
 #define PLAYERBOTS_HEROPROFILERULES_H
 
 // Custom: Classless Hero HC10. Pure rules of a Hero bot's profile class (the stock class it plays as), kept free of
-// game objects so tests/hero_profile_rules_test.cpp can check them on the host.
+// game objects so tests/hero_profile_rules_test.cpp can check them on the host (HeroMechanics.h only forward-declares
+// the game classes).
 
+#include "HeroMechanics.h"
 #include "SharedDefines.h"
 #include "UnitDefines.h"
 
@@ -57,6 +59,55 @@ namespace ai::hero_profile
                 return POWER_MANA;
             default:
                 return POWER_MANA;
+        }
+    }
+
+    // The spec tabs of the profile classes (index in the class's three talent trees, the order of the HUNTER_TABS ...
+    // WARRIOR_TABS enums in PlayerbotAI.h; PlayerbotFactory.cpp static_asserts they match)
+    inline constexpr uint8 PALADIN_HOLY_TAB = 0;
+    inline constexpr uint8 PRIEST_SHADOW_TAB = 2;
+    inline constexpr uint8 DRUID_BALANCE_TAB = 0;
+    inline constexpr uint8 DRUID_FERAL_TAB = 1;
+    inline constexpr uint8 SHAMAN_ELEMENTAL_TAB = 0;
+    inline constexpr uint8 SHAMAN_ENHANCEMENT_TAB = 1;
+
+    // The stat focus a Hero bot starts with (ruling 109A): the focus whose stat the profile class's spec lives on.
+    // Strength: Warrior, Death Knight, Retribution and Protection Paladin. Agility: Rogue, Hunter, Feral Druid,
+    // Enhancement Shaman. Intellect: Mage, Warlock, Shadow Priest, Balance Druid, Elemental Shaman. Spirit: the healer
+    // specs (Holy and Discipline Priest, Holy Paladin, Restoration Druid and Shaman). StatFocus::None for an invalid
+    // profile class or spec tab (the caller picks nothing).
+    constexpr Hero::StatFocus ProfileFocus(uint8 profileClass, uint8 specTab)
+    {
+        if (specTab > 2)
+            return Hero::StatFocus::None;
+
+        switch (profileClass)
+        {
+            case CLASS_WARRIOR:
+            case CLASS_DEATH_KNIGHT:
+                return Hero::StatFocus::Strength;
+            case CLASS_PALADIN:
+                return specTab == PALADIN_HOLY_TAB ? Hero::StatFocus::Spirit : Hero::StatFocus::Strength;
+            case CLASS_ROGUE:
+            case CLASS_HUNTER:
+                return Hero::StatFocus::Agility;
+            case CLASS_MAGE:
+            case CLASS_WARLOCK:
+                return Hero::StatFocus::Intellect;
+            case CLASS_PRIEST:
+                return specTab == PRIEST_SHADOW_TAB ? Hero::StatFocus::Intellect : Hero::StatFocus::Spirit;
+            case CLASS_DRUID:
+                if (specTab == DRUID_BALANCE_TAB)
+                    return Hero::StatFocus::Intellect;
+
+                return specTab == DRUID_FERAL_TAB ? Hero::StatFocus::Agility : Hero::StatFocus::Spirit;
+            case CLASS_SHAMAN:
+                if (specTab == SHAMAN_ELEMENTAL_TAB)
+                    return Hero::StatFocus::Intellect;
+
+                return specTab == SHAMAN_ENHANCEMENT_TAB ? Hero::StatFocus::Agility : Hero::StatFocus::Spirit;
+            default:
+                return Hero::StatFocus::None;
         }
     }
 }

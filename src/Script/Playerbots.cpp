@@ -165,6 +165,11 @@ public:
     // (self-bots are real players, so they keep their glyphs)
     void OnPlayerAfterSpecSlotChanged(Player* player, uint8 /*newSlot*/) override
     {
+        // Custom: Classless Hero HC12 - each talent group keeps its own stat focus: a Hero bot's new group takes its
+        // spec's pick when it has none
+        if (GET_PLAYERBOT_AI(player) && !IsSelfBot(player))
+            PlayerbotFactory::EnsureHeroFocus(player);
+
         if (!sPlayerbotAIConfig.BotGlyphs && GET_PLAYERBOT_AI(player) && !IsSelfBot(player) &&
             PlayerbotFactory::StripGlyphs(player))
             player->SendTalentsInfoData(false);
