@@ -156,7 +156,10 @@ std::string ChangeTalentsAction::SpecPick(std::string param)
         }
         if (sPlayerbotAIConfig.PremadeSpecName[cls][specNo] == param)
         {
+            // Custom: Classless Hero HC12 - a stat focus the old spec picked follows the new spec
+            bool const heroFocusWasPick = PlayerbotFactory::HeroFocusIsProfilePick(bot);
             PlayerbotFactory::InitTalentsBySpecNo(bot, specNo, true);
+            PlayerbotFactory::EnsureHeroFocus(bot, heroFocusWasPick);
 
             PlayerbotFactory factory(bot, bot->GetLevel());
             factory.InitGlyphs(false);
@@ -181,7 +184,9 @@ std::string ChangeTalentsAction::SpecApply(std::string param)
         out << "Invalid link " << param;
         return out.str();
     }
+    bool const heroFocusWasPick = PlayerbotFactory::HeroFocusIsProfilePick(bot);  // Custom: Classless Hero HC12
     PlayerbotFactory::InitTalentsByParsedSpecLink(bot, parsedSpecLink, true);
+    PlayerbotFactory::EnsureHeroFocus(bot, heroFocusWasPick);
     out << "Applying " << param;
     return out.str();
 }

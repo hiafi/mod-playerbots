@@ -530,6 +530,9 @@ void PlayerbotHolder::OnBotLogin(Player* const bot)
 
     OnBotLoginInternal(bot);
 
+    // Custom: Classless Hero HC12 - a Hero bot whose active talent group has no stat focus yet takes its spec's pick
+    PlayerbotFactory::EnsureHeroFocus(bot);
+
     // Playerbots.BotGlyphs = 0: one-time strip of glyphs a bot already carries (slot check only, no DB access)
     if (!sPlayerbotAIConfig.BotGlyphs && PlayerbotFactory::StripGlyphs(bot))
         bot->SendTalentsInfoData(false);

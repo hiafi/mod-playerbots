@@ -29,7 +29,8 @@ fi
 # Core headers as -isystem: -Werror is for this module's code
 includes=(-I "$root/src/Ai/Base/Util" -I "$root/src/Ai/Raid/ZG" -I "$root/src/Bot" -I "$here"
   -isystem "$core/src/common" -isystem "$core/src/server/shared" -isystem "$core/src/server/shared/DataStores"
-  -isystem "$core/src/common/Utilities" -isystem "$core/src/server/game/Entities/Unit")
+  -isystem "$core/src/common/Utilities" -isystem "$core/src/server/game/Entities/Unit"
+  -isystem "$core/src/server/database/Database")
 
 tests=(
   leap_trinket_rules_test

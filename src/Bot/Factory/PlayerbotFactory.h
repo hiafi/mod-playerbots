@@ -72,6 +72,13 @@ public:
     uint32 InitTalentsTree(bool incremental = false, bool use_template = true, bool reset = false);
     static void InitTalentsBySpecNo(Player* bot, int specNo, bool reset);
     static void InitTalentsByParsedSpecLink(Player* bot, std::vector<std::vector<uint32>> parsedSpecLink, bool reset);
+    // Custom: Classless Hero HC12 - a Hero bot's stat focus (ai::hero_profile::ProfileFocus of its profile class and
+    // spec tab). HeroFocusIsProfilePick: the active talent group has a focus and it is the one its current spec would
+    // pick, so a re-roll of the talents may replace it. EnsureHeroFocus: picks when the group has none (or, with
+    // replaceProfilePick, replaces such a pick); never overrides any other focus. Both are no-ops for every bot that is
+    // not a Hero with a profile class.
+    static bool HeroFocusIsProfilePick(Player* bot);
+    static void EnsureHeroFocus(Player* bot, bool replaceProfilePick = false);
     void InitAvailableSpells();
     static bool IsTrainerSpellAllowedForBot(Player* bot, Trainer::Trainer const* trainer,
                                              Trainer::Spell const* trainerSpell);

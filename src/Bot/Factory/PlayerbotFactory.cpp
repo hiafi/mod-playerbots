@@ -20,6 +20,7 @@
 #include "GuildMgr.h"
 #include "HeroAbilities.h"
 #include "HeroMechanics.h"
+#include "HeroProfileRules.h"
 #include "HeroProfileStore.h"
 #include "InventoryAction.h"
 #include "Item.h"
@@ -256,6 +257,44 @@ CharStartOutfitEntry const* GetStartOutfit(Player const* bot)
 
     return GetCharStartOutfitEntry(bot->getRace(), bot->getClass(), bot->getGender());
 }
+}
+
+// Custom: Classless Hero HC12 - ai::hero_profile::ProfileFocus keeps the tab indices as plain numbers (it is host
+// tested without PlayerbotAI.h): they must be the module's tab enums
+static_assert(ai::hero_profile::PALADIN_HOLY_TAB == PALADIN_TAB_HOLY);
+static_assert(ai::hero_profile::PRIEST_SHADOW_TAB == PRIEST_TAB_SHADOW);
+static_assert(ai::hero_profile::DRUID_BALANCE_TAB == DRUID_TAB_BALANCE);
+static_assert(ai::hero_profile::DRUID_FERAL_TAB == DRUID_TAB_FERAL);
+static_assert(ai::hero_profile::SHAMAN_ELEMENTAL_TAB == SHAMAN_TAB_ELEMENTAL);
+static_assert(ai::hero_profile::SHAMAN_ENHANCEMENT_TAB == SHAMAN_TAB_ENHANCEMENT);
+
+// Custom: Classless Hero HC12 - the focus a Hero bot's profile class and current spec pick, None for any other bot
+static Hero::StatFocus HeroBotProfileFocus(Player* bot)
+{
+    uint8 const profile = HeroBotProfile(bot);
+    if (!profile)
+        return Hero::StatFocus::None;
+
+    return ai::hero_profile::ProfileFocus(profile, AiFactory::GetPlayerSpecTab(bot));
+}
+
+bool PlayerbotFactory::HeroFocusIsProfilePick(Player* bot)
+{
+    Hero::StatFocus const pick = HeroBotProfileFocus(bot);
+
+    return pick != Hero::StatFocus::None && Hero::HasChosenFocus(bot) && Hero::Focus(bot) == pick;
+}
+
+void PlayerbotFactory::EnsureHeroFocus(Player* bot, bool replaceProfilePick /*false*/)
+{
+    Hero::StatFocus const pick = HeroBotProfileFocus(bot);
+    if (pick == Hero::StatFocus::None)
+        return;
+
+    if (Hero::HasChosenFocus(bot) && !(replaceProfilePick && Hero::Focus(bot) != pick))
+        return;
+
+    Hero::SetFocus(bot, pick);
 }
 
 bool PlayerbotFactory::IsPrimaryTradeSkill(uint16 skillId)
@@ -1888,6 +1927,8 @@ uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_temp
 {
     uint32 specTab;
     uint8 cls = PlayerbotAI::BotClass(bot);  // Custom: HC10 profile class
+    // Custom: Classless Hero HC12 - read before a talent reset: a focus the old spec picked follows the new spec
+    bool const heroFocusWasPick = HeroFocusIsProfilePick(bot);
     std::map<uint8, uint32> tabs = AiFactory::GetPlayerSpecTabs(bot);
     uint32 total_tabs = tabs[0] + tabs[1] + tabs[2];
     // Rework: a Death Knight keeps its premade slot (6.0 / 6.1 the Blood builds, 6.2 / 6.3 the Frost ones) at any
@@ -2006,6 +2047,7 @@ uint32 PlayerbotFactory::InitTalentsTree(bool increment /*false*/, bool use_temp
     ai::dk_rework::EnsureDualWield(bot);
 
     bot->SendTalentsInfoData(false);
+    EnsureHeroFocus(bot, heroFocusWasPick);  // Custom: Classless Hero HC12
     return sPlayerbotAIConfig.RandomClassSpecIndex[cls][specTab];
 }
 
