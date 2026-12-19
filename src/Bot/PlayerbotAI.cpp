@@ -381,7 +381,10 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
 
     // Custom: Sunken Temple F-1b (R-1 BOT N4) - the bot's pet and guardians never fight an insane teammate (seen from
     // either side): the core's PetAI::OwnerAttackedBy sends a pet with no live victim at an insane human whose AoE hit
-    // its owner. Such a minion drops him and takes the bot's own victim, or stops (InsaneTeammateRules.h).
+    // its owner. Such a minion drops him and takes the bot's own victim, else another enemy on the bot, or stops and
+    // comes home (InsaneTeammateRules.h). RF-1B n3: the insane test runs first, so a minion on anyone else costs one
+    // check. RF-1B n4: the other enemy and the walk home keep a pet's own next pick (PetAI::SelectNextTarget takes
+    // its owner's attacker) from landing straight back on him; it can still while he is the bot's only attacker.
     if (bot->GetGroup() && bot->GetMap() && bot->GetMap()->IsDungeon())
     {
         Unit* const botVictim = bot->GetVictim();
@@ -389,20 +392,41 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         {
             Creature* creature = minion ? minion->ToCreature() : nullptr;
             Unit* const victim = creature ? creature->GetVictim() : nullptr;
-            if (!victim)
+            if (!victim || !AttackersValue::IsInsaneTeammate(victim, bot))
                 continue;
 
-            bool const usable = botVictim && botVictim->IsAlive() &&
-                                !AttackersValue::IsInsaneTeammate(botVictim, bot) &&
-                                creature->IsValidAttackTarget(botVictim);
-            ai::insanity::MinionMove const move =
-                ai::insanity::MinionOnVictim(AttackersValue::IsInsaneTeammate(victim, bot), usable);
-            if (move == ai::insanity::MinionMove::Keep)
-                continue;
+            auto const usable = [creature, this](Unit* target)
+            {
+                return target && target->IsAlive() && !AttackersValue::IsInsaneTeammate(target, bot) &&
+                       creature->IsValidAttackTarget(target);
+            };
+            Unit* next = usable(botVictim) ? botVictim : nullptr;
+            if (!next)
+            {
+                for (Unit* attacker : bot->getAttackers())
+                {
+                    if (usable(attacker))
+                    {
+                        next = attacker;
+                        break;
+                    }
+                }
+            }
 
+            ai::insanity::MinionMove const move = ai::insanity::MinionOnVictim(true, next != nullptr);
             creature->AttackStop();
-            if (move == ai::insanity::MinionMove::Switch && creature->IsAIEnabled && creature->AI())
-                creature->AI()->AttackStart(botVictim);
+            if (move == ai::insanity::MinionMove::Switch)
+            {
+                if (creature->IsAIEnabled && creature->AI())
+                    creature->AI()->AttackStart(next);
+                continue;
+            }
+
+            CharmInfo* charm = creature->GetCharmInfo();
+            if (charm)
+                charm->SetIsCommandAttack(false);
+            if (!charm || !charm->HasCommandState(COMMAND_STAY))
+                creature->GetMotionMaster()->MoveFollow(bot, PET_FOLLOW_DIST, creature->GetFollowAngle());
         }
     }
 
