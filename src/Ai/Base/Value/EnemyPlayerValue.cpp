@@ -5,6 +5,7 @@
  */
 
 #include "EnemyPlayerValue.h"
+#include "AttackersValue.h"
 #include "CombatManager.h"
 #include "Playerbots.h"
 #include "PvpValues.h"
@@ -61,7 +62,8 @@ Unit* EnemyPlayerValue::Calculate()
     for (auto const& [guid, combatRef] : bot->GetCombatManager().GetPvPCombatRefs())
     {
         Unit* pTarget = combatRef->GetOther(bot);
-        if (IsUnavailableCombatTarget(bot, pTarget))
+        // Custom: Sunken Temple PB-ST (F79) - an insane teammate's (or an insane bot's) PvP combat is no fight back
+        if (IsUnavailableCombatTarget(bot, pTarget) || AttackersValue::IsInsaneTeammate(pTarget, bot))
             continue;
         if (pTarget == pVictim || !pTarget->IsPlayer() ||
             !(bot->InBattleground() ? bot->CanSeeOrDetect(pTarget) : pTarget->CanSeeOrDetect(bot)) ||
@@ -140,8 +142,10 @@ Unit* EnemyPlayerValue::Calculate()
                 if (ServerFacade::instance().GetDistance2d(bot, pMember) > 30.0f)
                     continue;
 
+                // Custom: Sunken Temple PB-ST (F79) - an insane teammate attacking a member is no target
                 if (Unit* pAttacker = pMember->getAttackerForHelper())
                     if (!IsUnavailableCombatTarget(bot, pAttacker) && pAttacker->IsPlayer() &&
+                        !AttackersValue::IsInsaneTeammate(pAttacker, bot) &&
                         bot->IsWithinDist(pAttacker, maxAggroDistance * 2.0f) && bot->IsWithinLOSInMap(pAttacker) &&
                         pAttacker != pVictim &&
                         (bot->InBattleground() ? bot->CanSeeOrDetect(pAttacker) : pAttacker->CanSeeOrDetect(bot)))

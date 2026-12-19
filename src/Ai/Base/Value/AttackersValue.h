@@ -50,6 +50,14 @@ public:
     // and named by the filter, in its own view or in a group member bot's. Any other charm (a stock raid's mind
     // control, a player's charm) is not, so stock strategies that act from inside a charmed bot keep working.
     static bool IsTurnedTeammate(Player* bot);
+    // Custom: Sunken Temple PB-ST (F79) - a group member an aura that sets its faction (SPELL_AURA_MOD_FACTION) has
+    // turned hostile with no charm (the Avatar of Hakkar's heroic Cause Insanity), seen from either side: an insane
+    // teammate from a sane bot, or the group from an insane bot. Never a target (possible targets, attackers, enemy
+    // player, Attack) and left out of the party member values (heals, buffs, cures); rules in InsaneTeammateRules.h.
+    static bool IsInsaneTeammate(Unit* unit, Player* bot);
+    // Custom: Sunken Temple PB-ST (F79) - `bot` wears such an aura, uncharmed, in a group in a dungeon: it casts no
+    // area spell and breaks off one in progress (PlayerbotAI); everything else runs as usual.
+    static bool IsInsane(Player* bot);
 
 private:
     void AddAttackersOf(Group* group, std::unordered_set<Unit*>& targets);

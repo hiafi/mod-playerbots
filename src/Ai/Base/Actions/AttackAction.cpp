@@ -119,6 +119,16 @@ bool AttackAction::Attack(Unit* target, bool /*with_pet*/ /*true*/)
         return false;
     }
 
+    // Custom: Sunken Temple PB-ST (F79) - no bot attacks an insane teammate (a faction aura, no charm), and an insane
+    // bot attacks no one in its group: every way a bot starts an attack ends here
+    if (AttackersValue::IsInsaneTeammate(target, bot))
+    {
+        if (verbose)
+            botAI->TellError("I will not attack my own group.");
+
+        return false;
+    }
+
     if (bot->IsFriendlyTo(target))
     {
         if (verbose)
