@@ -48,6 +48,24 @@ constexpr bool RefusesAreaSpell(bool insane, bool affectsArea, bool petSpell)
     return insane && affectsArea && !petSpell;
 }
 
+// Custom: Sunken Temple F-1b (R-1 BOT N4). What a bot's pet or guardian does about its current victim: the core's
+// PetAI::OwnerAttackedBy sends a pet with no live victim at whoever hurt its owner, an insane human's AoE included, and
+// the pet keeps its faction, so it would fight him. A minion on an insane teammate drops him and takes the bot's own
+// victim when the bot has one it may attack (never an insane teammate itself), else stops.
+enum class MinionMove
+{
+    Keep,    // the victim is no insane teammate: nothing to do
+    Switch,  // drop him and attack the bot's victim
+    Stop     // drop him; the bot has no victim the minion may take
+};
+
+constexpr MinionMove MinionOnVictim(bool victimIsInsaneTeammate, bool botVictimUsable)
+{
+    if (!victimIsInsaneTeammate)
+        return MinionMove::Keep;
+    return botVictimUsable ? MinionMove::Switch : MinionMove::Stop;
+}
+
 }  // namespace ai::insanity
 
 #endif

@@ -379,6 +379,33 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
         bot->RemoveAllDynObjects();
     }
 
+    // Custom: Sunken Temple F-1b (R-1 BOT N4) - the bot's pet and guardians never fight an insane teammate (seen from
+    // either side): the core's PetAI::OwnerAttackedBy sends a pet with no live victim at an insane human whose AoE hit
+    // its owner. Such a minion drops him and takes the bot's own victim, or stops (InsaneTeammateRules.h).
+    if (bot->GetGroup() && bot->GetMap() && bot->GetMap()->IsDungeon())
+    {
+        Unit* const botVictim = bot->GetVictim();
+        for (Unit* minion : bot->m_Controlled)
+        {
+            Creature* creature = minion ? minion->ToCreature() : nullptr;
+            Unit* const victim = creature ? creature->GetVictim() : nullptr;
+            if (!victim)
+                continue;
+
+            bool const usable = botVictim && botVictim->IsAlive() &&
+                                !AttackersValue::IsInsaneTeammate(botVictim, bot) &&
+                                creature->IsValidAttackTarget(botVictim);
+            ai::insanity::MinionMove const move =
+                ai::insanity::MinionOnVictim(AttackersValue::IsInsaneTeammate(victim, bot), usable);
+            if (move == ai::insanity::MinionMove::Keep)
+                continue;
+
+            creature->AttackStop();
+            if (move == ai::insanity::MinionMove::Switch && creature->IsAIEnabled && creature->AI())
+                creature->AI()->AttackStart(botVictim);
+        }
+    }
+
     bool doMinimalReaction = minimal || !AllowActivity(REACT_ACTIVITY);
     if (UpdateAIReaction(elapsed, doMinimalReaction, !bot->IsInFlight()))
         return;

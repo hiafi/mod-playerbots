@@ -68,6 +68,15 @@ namespace
         CHECK(!RefusesAreaSpell(true, true, true));    // the pet's own spell: the pet keeps its faction
         CHECK(!RefusesAreaSpell(false, true, false));  // a sane bot keeps its AoE
     }
+
+    // Custom: Sunken Temple F-1b (R-1 BOT N4): a bot's pet or guardian never fights an insane teammate
+    void TestMinionOnVictim()
+    {
+        CHECK(MinionOnVictim(false, true) == MinionMove::Keep);   // on the boss: nothing to do
+        CHECK(MinionOnVictim(false, false) == MinionMove::Keep);
+        CHECK(MinionOnVictim(true, true) == MinionMove::Switch);  // on the insane human: back to the bot's target
+        CHECK(MinionOnVictim(true, false) == MinionMove::Stop);   // the bot has none it may take: stop
+    }
 }
 
 int main()
@@ -76,5 +85,6 @@ int main()
     TestOtherRulesDecide();
     TestInsaneBot();
     TestNoAreaSpells();
+    TestMinionOnVictim();
     return Report("insane_teammate_rules_test");
 }
