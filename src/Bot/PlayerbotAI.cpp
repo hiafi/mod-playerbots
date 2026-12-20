@@ -31,6 +31,7 @@
 #include "HeroMechanics.h"
 #include "HeroProfileRules.h"
 #include "HeroProfileStore.h"
+#include "InsaneTeammateRules.h"
 #include "LFGMgr.h"
 #include "LastMovementValue.h"
 #include "LastSpellCastValue.h"
@@ -360,6 +361,73 @@ void PlayerbotAI::UpdateAI(uint32 elapsed, bool minimal)
     {
         YieldThread(bot, GetReactDelay());
         return;
+    }
+
+    // Custom: Sunken Temple PB-ST (F79) - an insane bot (an aura that sets its faction, no charm: the Avatar of
+    // Hakkar's heroic Cause Insanity) breaks off an area cast or channel and takes down its ground effects: its group
+    // is hostile to it until the aura ends and would take the hits. CastSpell refuses new area spells; the engine keeps
+    // running (it moves out of mechanics), and the target rules keep it off its group (AttackersValue).
+    if (AttackersValue::IsInsane(bot))
+    {
+        for (CurrentSpellTypes const type : { CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL })
+        {
+            Spell* spell = bot->GetCurrentSpell(type);
+            if (spell && ai::insanity::RefusesAreaSpell(true, spell->GetSpellInfo()->IsAffectingArea(), false))
+                bot->InterruptSpell(type);
+        }
+
+        bot->RemoveAllDynObjects();
+    }
+
+    // Custom: Sunken Temple F-1b (R-1 BOT N4) - the bot's pet and guardians never fight an insane teammate (seen from
+    // either side): the core's PetAI::OwnerAttackedBy sends a pet with no live victim at an insane human whose AoE hit
+    // its owner. Such a minion drops him and takes the bot's own victim, else another enemy on the bot, or stops and
+    // comes home (InsaneTeammateRules.h). RF-1B n3: the insane test runs first, so a minion on anyone else costs one
+    // check. RF-1B n4: the other enemy and the walk home keep a pet's own next pick (PetAI::SelectNextTarget takes
+    // its owner's attacker) from landing straight back on him; it can still while he is the bot's only attacker.
+    if (bot->GetGroup() && bot->GetMap() && bot->GetMap()->IsDungeon())
+    {
+        Unit* const botVictim = bot->GetVictim();
+        for (Unit* minion : bot->m_Controlled)
+        {
+            Creature* creature = minion ? minion->ToCreature() : nullptr;
+            Unit* const victim = creature ? creature->GetVictim() : nullptr;
+            if (!victim || !AttackersValue::IsInsaneTeammate(victim, bot))
+                continue;
+
+            auto const usable = [creature, this](Unit* target)
+            {
+                return target && target->IsAlive() && !AttackersValue::IsInsaneTeammate(target, bot) &&
+                       creature->IsValidAttackTarget(target);
+            };
+            Unit* next = usable(botVictim) ? botVictim : nullptr;
+            if (!next)
+            {
+                for (Unit* attacker : bot->getAttackers())
+                {
+                    if (usable(attacker))
+                    {
+                        next = attacker;
+                        break;
+                    }
+                }
+            }
+
+            ai::insanity::MinionMove const move = ai::insanity::MinionOnVictim(true, next != nullptr);
+            creature->AttackStop();
+            if (move == ai::insanity::MinionMove::Switch)
+            {
+                if (creature->IsAIEnabled && creature->AI())
+                    creature->AI()->AttackStart(next);
+                continue;
+            }
+
+            CharmInfo* charm = creature->GetCharmInfo();
+            if (charm)
+                charm->SetIsCommandAttack(false);
+            if (!charm || !charm->HasCommandState(COMMAND_STAY))
+                creature->GetMotionMaster()->MoveFollow(bot, PET_FOLLOW_DIST, creature->GetFollowAngle());
+        }
     }
 
     bool doMinimalReaction = minimal || !AllowActivity(REACT_ACTIVITY);
@@ -3899,6 +3967,11 @@ bool PlayerbotAI::CastSpell(uint32 spellId, Unit* target, Item* itemTarget)
         }
     }
 
+    // Custom: Sunken Temple PB-ST (F79) - an insane bot casts no area spell of its own (AttackersValue::IsInsane)
+    if (ai::insanity::RefusesAreaSpell(AttackersValue::IsInsane(bot), spellInfo->IsAffectingArea(),
+                                       pet && pet->HasSpell(spellId)))
+        return false;
+
     // aiObjectContext->GetValue<LastMovement&>("last movement")->Get().Set(nullptr);
     // aiObjectContext->GetValue<time_t>("stay time")->Set(0);
 
@@ -4175,6 +4248,10 @@ bool PlayerbotAI::CastSpell(uint32 spellId, float x, float y, float z, Item* ite
         TellMaster(out);
         return true;
     }
+
+    // Custom: Sunken Temple PB-ST (F79) - an insane bot casts no area spell of its own (AttackersValue::IsInsane)
+    if (spellInfo && ai::insanity::RefusesAreaSpell(AttackersValue::IsInsane(bot), spellInfo->IsAffectingArea(), false))
+        return false;
 
     // aiObjectContext->GetValue<LastMovement&>("last movement")->Get().Set(nullptr);
     // aiObjectContext->GetValue<time_t>("stay time")->Set(0);

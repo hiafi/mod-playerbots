@@ -8,9 +8,12 @@
 #include "CellImpl.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
+#include "InsaneTeammateRules.h"
+#include "Map.h"
 #include "Playerbots.h"
 #include "ReputationMgr.h"
 #include "ServerFacade.h"
+#include "SpellAuraDefines.h"
 #include <atomic>
 
 namespace
@@ -66,6 +69,36 @@ bool AttackersValue::IsTurnedTeammate(Player* bot)
     }
 
     return false;
+}
+
+// Custom: Sunken Temple PB-ST (F79) - see InsaneTeammateRules.h
+bool AttackersValue::IsInsaneTeammate(Unit* unit, Player* bot)
+{
+    if (!unit || !bot || !bot->GetGroup())
+        return false;
+
+    // A creature's charmer-or-owner is no player: it is no teammate (and this stays cheap for the creatures)
+    Player* member = unit->GetCharmerOrOwnerPlayerOrPlayerItself();
+    if (!member)
+        return false;
+
+    ai::insanity::TeammateRead read;
+    read.self = unit == bot;
+    read.groupMember = bot->IsInSameRaidWith(member);
+    if (!read.groupMember || read.self)
+        return false;
+
+    read.charmed = member->IsCharmed() || bot->IsCharmed();
+    read.duelOpponent = bot->duel && bot->duel->Opponent == member;
+    read.friendly = bot->IsFriendlyTo(unit);
+    return ai::insanity::IsInsaneTeammate(read);
+}
+
+// Custom: Sunken Temple PB-ST (F79) - see InsaneTeammateRules.h
+bool AttackersValue::IsInsane(Player* bot)
+{
+    return bot && ai::insanity::IsInsane(bot->HasAuraType(SPELL_AURA_MOD_FACTION), bot->IsCharmed(),
+                                         bot->GetGroup() != nullptr, bot->GetMap() && bot->GetMap()->IsDungeon());
 }
 
 GuidVector AttackersValue::Calculate()
@@ -247,6 +280,11 @@ bool AttackersValue::IsPossibleTarget(Unit* attacker, Player* bot, float /*range
     // about opponents and would turn it away (it carries its charmer's PvP state)
     if (IsHostileTeammate(attacker, bot))
         return bot->CanSeeOrDetect(attacker);
+
+    // Custom: Sunken Temple PB-ST (F79) - an insane teammate (a faction aura, no charm) is no target, nor is the
+    // group to an insane bot; a PvP-flagged one would otherwise pass the PvP rules below
+    if (IsInsaneTeammate(attacker, bot))
+        return false;
 
     // Critter exception
     if (attacker->GetCreatureType() == CREATURE_TYPE_CRITTER && !attacker->IsInCombat())

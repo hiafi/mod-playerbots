@@ -111,8 +111,10 @@ bool PartyMemberValue::Check(Unit* player)
     bool isGM = player->ToPlayer() && player->ToPlayer()->IsGameMaster();
     // Custom: mod-boss-mechanics hook (Shadowfang Keep F1) - no buffs or cures for a teammate turned against the group
     // Custom: a member in another phase (Wailing Caverns' Shared Dream) is out of reach: the core refuses the cast
+    // Custom: Sunken Temple PB-ST (F79) - nor an insane teammate (a faction aura, no charm), or the group from an
+    // insane bot: the core refuses to assist a hostile unit and keeps its negative aura from a hostile dispeller
     return player && player->GetMapId() == bot->GetMapId() && bot->InSamePhase(player) && !isGM &&
-           !AttackersValue::IsHostileTeammate(player, bot) &&
+           !AttackersValue::IsHostileTeammate(player, bot) && !AttackersValue::IsInsaneTeammate(player, bot) &&
            bot->GetDistance(player) < sPlayerbotAIConfig.SpellDistance * 2 &&
            bot->IsWithinLOS(player->GetPositionX(), player->GetPositionY(), player->GetPositionZ());
 }

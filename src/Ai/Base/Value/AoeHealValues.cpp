@@ -35,7 +35,8 @@ uint8 AoeHealValue::Calculate()
             continue;
 
         // Custom: mod-boss-mechanics hook (Shadowfang Keep F1) - a turned teammate is not one to heal
-        if (AttackersValue::IsHostileTeammate(player, bot))
+        // Custom: Sunken Temple PB-ST (F79) - nor an insane one (a faction aura, no charm)
+        if (AttackersValue::IsHostileTeammate(player, bot) || AttackersValue::IsInsaneTeammate(player, bot))
             continue;
 
         if (player->GetDistance(bot) >= sPlayerbotAIConfig.SightDistance)

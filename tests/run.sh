@@ -37,6 +37,7 @@ tests=(
   heal_read_rules_test
   zg_poisonous_blood_test
   hero_profile_rules_test
+  insane_teammate_rules_test
 )
 
 status=0
