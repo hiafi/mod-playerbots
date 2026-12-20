@@ -7,6 +7,7 @@
 #include "ShamanReworkValues.h"
 #include "AiFactory.h"
 #include "AuraIdUtils.h"
+#include "ControlBreakUtils.h"
 #include "Creature.h"
 #include "DynamicObject.h"
 #include "Group.h"
@@ -15,10 +16,10 @@
 #include "Playerbots.h"
 #include "QualifierUtils.h"
 #include "ShamanReworkIds.h"
-#include "TargetTypeUtils.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "SpellReadyUtils.h"
+#include "TargetTypeUtils.h"
 #include "Timer.h"
 
 using namespace ai::shaman_rework;
@@ -230,9 +231,11 @@ uint8 ShamanPartyFearCountValue::Calculate()
         if (member == bot || !ai::group::IsInHealRange(bot, member))
             continue;
 
-        // The same tests as the base "fear charm sleep" trigger, on the member
-        if (member->HasAuraType(SPELL_AURA_MOD_FEAR) || member->HasAuraType(SPELL_AURA_MOD_CHARM) ||
-            member->HasAuraType(SPELL_AURA_AOE_CHARM) || member->HasAuraWithMechanic(1 << MECHANIC_SLEEP))
+        // The same tests as the base "fear charm sleep" trigger, on the member. Custom: Sunken Temple R-ST2 B
+        // (CLEAR1) - a member in a control a boss asks the bots to keep (Deep Slumber) is not counted: the totem's
+        // pulse would wake them.
+        if (ai::control::HasBreakableControl(member, { SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_CHARM,
+                                                       SPELL_AURA_AOE_CHARM }, 1ULL << MECHANIC_SLEEP))
             ++count;
     }
 

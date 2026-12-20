@@ -5,6 +5,7 @@
  */
 
 #include "GenericTriggers.h"
+#include "ControlBreakUtils.h"
 #include "Corpse.h"
 #include "CreatureAI.h"
 #include "GenericBuffUtils.h"
@@ -423,28 +424,25 @@ bool AttackerCountTrigger::IsActive() { return AI_VALUE(uint8, "attacker count")
 
 bool HasAuraTrigger::IsActive() { return botAI->HasAura(getName(), GetTarget(), false, false, -1, true); }
 
+// Custom: Sunken Temple R-ST2 B (CLEAR1) - the three breaker checks skip a control a boss asks the bots to keep (the
+// Shade of Eranikus's Deep Slumber, a sleep stun that shelters the sleeper): ai::control::HasBreakableControl. Same
+// aura types and mechanics as before.
 bool LossOfControlTrigger::IsActive()
 {
-    return bot->HasAuraType(SPELL_AURA_MOD_STUN) ||
-           bot->HasAuraType(SPELL_AURA_MOD_FEAR) ||
-           bot->HasAuraType(SPELL_AURA_MOD_ROOT) ||
-           bot->HasAuraType(SPELL_AURA_MOD_CONFUSE) ||
-           bot->HasAuraType(SPELL_AURA_MOD_CHARM);
+    return ai::control::HasBreakableControl(bot, { SPELL_AURA_MOD_STUN, SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_ROOT,
+                                                   SPELL_AURA_MOD_CONFUSE, SPELL_AURA_MOD_CHARM }, 0);
 }
 
 bool FearCharmSleepTrigger::IsActive()
 {
-    return bot->HasAuraType(SPELL_AURA_MOD_FEAR) ||
-           bot->HasAuraType(SPELL_AURA_MOD_CHARM) ||
-           bot->HasAuraType(SPELL_AURA_AOE_CHARM) ||
-           bot->HasAuraWithMechanic(1 << MECHANIC_SLEEP);
+    return ai::control::HasBreakableControl(bot, { SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_CHARM, SPELL_AURA_AOE_CHARM },
+                                            1ULL << MECHANIC_SLEEP);
 }
 
 bool FearSleepSapTrigger::IsActive()
 {
-    return bot->HasAuraType(SPELL_AURA_MOD_FEAR) ||
-           bot->HasAuraWithMechanic(1 << MECHANIC_SLEEP) ||
-           bot->HasAuraWithMechanic(1 << MECHANIC_SAPPED);
+    return ai::control::HasBreakableControl(bot, { SPELL_AURA_MOD_FEAR },
+                                            (1ULL << MECHANIC_SLEEP) | (1ULL << MECHANIC_SAPPED));
 }
 
 bool PoisonDiseaseBleedTrigger::IsActive()
