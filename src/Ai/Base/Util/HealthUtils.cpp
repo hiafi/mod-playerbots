@@ -17,6 +17,8 @@ namespace
 {
     // Custom: mod-boss-mechanics hook (Zul'Farrak F17) - see SetHealReadHook
     std::atomic<HealReadHook> sHealReadHook{ nullptr };
+    // Custom: mod-boss-mechanics hook (Molten Core F33) - see SetHealRankHook
+    std::atomic<HealRankHook> sHealRankHook{ nullptr };
 
     float HookedHealRead(Unit const* unit, float pct)
     {
@@ -29,6 +31,14 @@ namespace
 }
 
 void SetHealReadHook(HealReadHook hook) { sHealReadHook.store(hook, std::memory_order_relaxed); }
+
+void SetHealRankHook(HealRankHook hook) { sHealRankHook.store(hook, std::memory_order_relaxed); }
+
+float HealRankPct(Unit const* unit, float pct)
+{
+    HealRankHook const hook = sHealRankHook.load(std::memory_order_relaxed);
+    return hook ? GuardedHealRankPct(pct, hook(unit, pct)) : pct;
+}
 
 uint64 HealAbsorbAmount(Unit const* unit)
 {

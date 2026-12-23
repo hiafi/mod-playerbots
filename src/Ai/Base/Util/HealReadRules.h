@@ -25,6 +25,13 @@ constexpr float GuardedHealReadPct(float pct, float hooked)
     return std::clamp(hooked, std::min(pct, HEAL_READ_FLOOR_PCT), pct);
 }
 
+// The percent to rank a unit at `pct` by whose rank hook (ai::health::SetHealRankHook) returned `hooked`: never below
+// `pct` (a rank hook only puts someone behind the others) and never above 100. A hook that returns no number: `pct`.
+constexpr float GuardedHealRankPct(float pct, float hooked)
+{
+    return hooked > pct ? std::min(hooked, std::max(pct, 100.0f)) : pct;
+}
+
 }  // namespace ai::health
 
 #endif

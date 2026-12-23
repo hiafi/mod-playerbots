@@ -60,11 +60,12 @@ Unit* PartyMemberToHeal::Calculate()
             if (isRaid || health < sPlayerbotAIConfig.MediumHealth ||
                 !IsTargetOfSpellCast(player, predicate))
             {
+                float const rank = ai::health::HealRankPct(player, health);  // Custom: mod-boss-mechanics (F33)
                 float probeValue = 100.0f;
                 if (player->GetDistance2d(bot) > sPlayerbotAIConfig.HealDistance)
-                    probeValue = health + 30.0f;
+                    probeValue = rank + 30.0f;
                 else
-                    probeValue = health + player->GetDistance2d(bot) / 10.0f;
+                    probeValue = rank + player->GetDistance2d(bot) / 10.0f;
 
                 if (probeValue < calc.minValue && Check(player))
                     calc.probe(probeValue, player);
@@ -84,14 +85,15 @@ Unit* PartyMemberToHeal::Calculate()
             float health = ai::health::EffectiveHealthPct(player);
             if (isRaid || health < sPlayerbotAIConfig.MediumHealth || !IsTargetOfSpellCast(player, predicate))
             {
+                float const rank = ai::health::HealRankPct(player, health);  // Custom: mod-boss-mechanics (F33)
                 float probeValue = 100.0f;
                 if (player->GetDistance2d(bot) > sPlayerbotAIConfig.HealDistance)
                 {
-                    probeValue = health + 30.0f;
+                    probeValue = rank + 30.0f;
                 }
                 else
                 {
-                    probeValue = health + player->GetDistance2d(bot) / 10.0f;
+                    probeValue = rank + player->GetDistance2d(bot) / 10.0f;
                 }
                 constexpr float carrierPriority = 15.0f;
                 if (!carrierGuid.IsEmpty() && player->GetGUID() == carrierGuid &&

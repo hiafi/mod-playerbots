@@ -13,6 +13,8 @@ class Unit;
 
 // Custom: mod-boss-mechanics hook (Zul'Farrak F17) - ai::health::SetHealReadHook exists
 #define PLAYERBOTS_HAS_HEAL_READ_HOOK 1
+// Custom: mod-boss-mechanics hook (Molten Core F33) - ai::health::SetHealRankHook exists
+#define PLAYERBOTS_HAS_HEAL_RANK_HOOK 1
 
 // Health as a healer sees it. A heal absorb (SPELL_AURA_SCHOOL_HEAL_ABSORB) eats incoming heals before any health
 // is restored, even on a target at full health (Unit::CalcHealAbsorb runs on the whole heal before DealHeal), so the
@@ -50,6 +52,16 @@ float HealthPctSeenBy(Unit const* viewer, Unit const* unit);
 // of the unit's map or auras (mod-boss-mechanics reads a per-map cache each map fills from its own thread).
 using HealReadHook = float (*)(Unit const* unit, float pct);
 void SetHealReadHook(HealReadHook hook);
+
+// Custom: mod-boss-mechanics hook (Molten Core F33) - a module's adjustment of the percent PartyMemberToHeal ranks a
+// unit by (a boss descriptor's healWeights: a carrier of Gehennas' Curse, whose heals are cut by its stacks, goes
+// behind those a heal still helps). Only the order changes: the picked unit's own health is read as before. PB clamps
+// the result to [pct, 100] (GuardedHealRankPct). Same rules as HealReadHook: set once at startup, nullptr (the default)
+// changes nothing, any map thread, cheap, no read of the unit's map or auras.
+using HealRankHook = float (*)(Unit const* unit, float pct);
+void SetHealRankHook(HealRankHook hook);
+// `pct` (EffectiveHealthPct of `unit`) as PartyMemberToHeal ranks it.
+float HealRankPct(Unit const* unit, float pct);
 
 }  // namespace ai::health
 
