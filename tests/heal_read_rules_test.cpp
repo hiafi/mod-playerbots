@@ -9,6 +9,7 @@
 #include "HealReadRules.h"
 #include "check.h"
 #include <algorithm>
+#include <limits>
 
 using namespace ai::health;
 
@@ -59,6 +60,22 @@ namespace
         CHECK(GuardedHealReadPct(90.0f, 85.0f) == 85.0f);
     }
 
+    // The rank hook (mod-boss-mechanics' descriptor healWeights) only ever puts a unit further back.
+    void TestRankOnlyGoesBack()
+    {
+        for (float pct : { 0.0f, 20.0f, 45.0f, 80.0f, 99.0f, 100.0f })
+        {
+            CHECK(GuardedHealRankPct(pct, pct) == pct);
+            CHECK(GuardedHealRankPct(pct, pct - 10.0f) == pct);
+            CHECK(GuardedHealRankPct(pct, -50.0f) == pct);
+            CHECK(GuardedHealRankPct(pct, 500.0f) == 100.0f);
+            CHECK(GuardedHealRankPct(pct, std::numeric_limits<float>::quiet_NaN()) == pct);
+        }
+        CHECK(GuardedHealRankPct(40.0f, 70.0f) == 70.0f);
+        // A read above 100 is not pulled down.
+        CHECK(GuardedHealRankPct(104.0f, 500.0f) == 104.0f);
+    }
+
     static_assert(HEAL_READ_FLOOR_PCT < ALMOST_FULL_HEALTH);
     static_assert(GuardedHealReadPct(90.0f, 80.0f) == HEAL_READ_FLOOR_PCT);
 }
@@ -69,5 +86,6 @@ int main()
     TestCarrierReadsUnderTheHealLine();
     TestNeverBelowTheFloor();
     TestNeverRaises();
+    TestRankOnlyGoesBack();
     return Report("heal_read_rules_test");
 }

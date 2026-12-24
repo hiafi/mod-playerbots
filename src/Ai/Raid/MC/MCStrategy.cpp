@@ -8,11 +8,13 @@
 #include "MCHelpers.h"
 #include "MCMultipliers.h"
 #include "Playerbots.h"
-#include "RtiTargetValue.h"
 #include "Strategy.h"
 
 using namespace MoltenCoreHelpers;
 
+// The reworked Molten Core (mod-dungeon-bosses, map 409) has its own mechanics for Living Bomb, Inferno, Shazzrah,
+// Golemagg, Majordomo's wing shields and the Core Hound pack, so the stock rules for them are retired. Kept: the
+// resistance auras, the lava escape, no AoE at Garr and Majordomo not being a target.
 void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 {
     // Lucifron
@@ -40,17 +42,6 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("mc baron geddon fire resistance",
                         { NextAction("mc baron geddon fire resistance", ACTION_RAID) }));
-    triggers.push_back(
-        new TriggerNode("mc living bomb debuff",
-                        { NextAction("mc move from group", ACTION_RAID) }));
-    triggers.push_back(
-        new TriggerNode("mc baron geddon inferno",
-                        { NextAction("mc move from baron geddon", ACTION_RAID) }));
-
-    // Shazzrah
-    triggers.push_back(
-        new TriggerNode("mc shazzrah ranged",
-                        { NextAction("mc shazzrah move away", ACTION_RAID) }));
 
     // Sulfuron Harbinger
     // Alternatively, shadow resistance is also possible.
@@ -62,39 +53,16 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
     triggers.push_back(
         new TriggerNode("mc golemagg fire resistance",
                         { NextAction("mc golemagg fire resistance", ACTION_RAID) }));
-    triggers.push_back(
-        new TriggerNode("mc golemagg mark boss",
-                        { NextAction("mc golemagg mark boss", ACTION_RAID) }));
-    triggers.push_back(
-        new TriggerNode("mc golemagg is main tank",
-                        { NextAction("mc golemagg main tank attack golemagg", ACTION_RAID) }));
-    triggers.push_back(
-        new TriggerNode("mc golemagg is assist tank",
-                        { NextAction("mc golemagg assist tank attack core rager", ACTION_RAID) }));
-    triggers.push_back(
-        new TriggerNode("mc golemagg magma splash",
-                        { NextAction("mc golemagg back off", ACTION_RAID + 1) }));
-    triggers.push_back(
-        new TriggerNode("mc golemagg is healer",
-                        { NextAction("mc golemagg healer position", ACTION_RAID) }));
 
     // Majordomo Executus
     triggers.push_back(
         new TriggerNode("mc majordomo shadow resistance",
                         { NextAction("mc majordomo shadow resistance", ACTION_RAID) }));
-    triggers.push_back(
-        new TriggerNode("mc majordomo damage shield",
-                        { NextAction("mc majordomo stop attack", ACTION_RAID + 1) }));
 
     // Ragnaros
     triggers.push_back(
         new TriggerNode("mc ragnaros fire resistance",
                         { NextAction("mc ragnaros fire resistance", ACTION_RAID) }));
-
-    // Trash
-    triggers.push_back(
-        new TriggerNode("mc core hound mark",
-                        { NextAction("mc core hound mark", ACTION_RAID) }));
 
     // Anywhere in MC: escaping a lava pool outranks everything else.
     triggers.push_back(
@@ -105,9 +73,6 @@ void RaidMcStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
 void RaidMcStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
 {
     multipliers.push_back(new GarrDisableDpsAoeMultiplier(botAI));
-    multipliers.push_back(new BaronGeddonAbilityMultiplier(botAI));
-    multipliers.push_back(new GolemaggMultiplier(botAI));
-    multipliers.push_back(new MajordomoReflectionMultiplier(botAI));
 }
 
 void RaidMcStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExclusionType type)
@@ -116,32 +81,12 @@ void RaidMcStrategy::AppendTargetExclusions(GuidSet& exclusions, TargetValueExcl
         (type == TargetValueExclusionType::Aoe && PlayerbotAI::IsTank(botAI->GetBot())))
         return;
 
-    // Damage into these is wasted: Core Ragers are unkillable while Golemagg
-    // lives (full heal at 50%), and Majordomo cannot die; his encounter ends
-    // when the eight adds are dead. Tanks still pick them up through their own
-    // target selection.
+    // Majordomo cannot be attacked and cannot die; his encounter ends when the last guard is dead.
     AiObjectContext* context = botAI->GetAiObjectContext();
-    bool const golemaggAlive = AI_VALUE2(Unit*, "find target", "golemagg the incinerator") != nullptr;
-    // The DPS target search skips the moon (crowd control) mark, so a moon-marked healer does not count.
-    Group const* group = botAI->GetBot()->GetGroup();
-    ObjectGuid const moonGuid = group ? group->GetTargetIcon(RtiTargetValue::moonIndex) : ObjectGuid::Empty;
-    bool flamewakerHealerAlive = false;
-    GuidVector flamewakerElites;
     for (ObjectGuid const guid : AI_VALUE(GuidVector, "attackers"))
     {
         Unit* unit = botAI->GetUnit(guid);
-        if (!unit)
-            continue;
-
-        if ((golemaggAlive && unit->GetEntry() == NPC_CORE_RAGER) || unit->GetEntry() == NPC_MAJORDOMO_EXECUTUS)
+        if (unit && unit->GetEntry() == NPC_MAJORDOMO_EXECUTUS)
             exclusions.insert(guid);
-        else if (unit->GetEntry() == NPC_FLAMEWAKER_HEALER && unit->IsAlive() && guid != moonGuid)
-            flamewakerHealerAlive = true;
-        else if (unit->GetEntry() == NPC_FLAMEWAKER_ELITE)
-            flamewakerElites.push_back(guid);
     }
-
-    // Majordomo's healers first: they heal the elites and each other.
-    if (type == TargetValueExclusionType::DpsTarget && flamewakerHealerAlive)
-        exclusions.insert(flamewakerElites.begin(), flamewakerElites.end());
 }
