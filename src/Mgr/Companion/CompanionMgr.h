@@ -14,7 +14,11 @@
 // There is no stored "parked" state: a companion is active while it is a member of the guild in its row, so a kick from
 // the guild window, a release and a disband all park it, and it can always be recruited back by name.
 //
-// Everything but IsCompanion runs on the world thread.
+// Gear: on its own a companion takes and wears weapons and armor up to Playerbots.CompanionSelfGearItemLevel. A better
+// item needs a player to give it (master loot, a trade, the "e [item]" command), which marks that one item in
+// playerbots_companion_item.
+//
+// Everything but IsCompanion and the gear functions runs on the world thread.
 
 #include "Define.h"
 #include "ObjectGuid.h"
@@ -25,7 +29,9 @@
 #include <vector>
 
 class Guild;
+class Item;
 class Player;
+struct ItemTemplate;
 
 class CompanionMgr
 {
@@ -43,6 +49,19 @@ public:
     // Any thread. True for parked companions too
     bool IsCompanion(ObjectGuid guid) const;
     bool IsCompanion(Player* bot) const;
+
+    // Someone at the keyboard, self bots included
+    static bool IsPerson(Player* player);
+
+    // Gear; any thread. An item this companion must not take on its own (rolls, vendors, quest choices)
+    bool IsAboveSelfGearCap(Player* bot, ItemTemplate const* proto) const;
+    // An item it owns but must not equip: above the cap and not given by a player
+    bool IsEquipBlocked(Player* bot, Item* item) const;
+    // A player gave it this item. Does nothing for other bots and for items under the cap
+    void MarkAssigned(Player* bot, Item* item);
+    // An item entered its bags: marks it when a player master looted or traded it over
+    void OnItemStored(Player* bot, Item* item);
+    void OnItemMoved(Player* bot, Item* item);
 
     // The player commands; each returns the line to show the caller
     std::string Recruit(Player* caller, ObjectGuid targetGuid);
@@ -69,6 +88,12 @@ private:
         uint8 StartLevel = 0;  // level still to be given at the first login, 0 once done
     };
 
+    struct AssignedItem
+    {
+        ObjectGuid::LowType OwnerGuid = 0;
+        uint32 Entry = 0;
+    };
+
     CompanionMgr() = default;
     ~CompanionMgr() = default;
 
@@ -88,10 +113,13 @@ private:
     // Checks shared by recruit and create; empty when the caller's guild can take one more
     std::string CheckCanAdd(Player* caller) const;
     std::string RecruitRandomBot(Player* caller, Guild* guild, Player* bot);
+    // Forgets marks on items the companion no longer has
+    void PruneAssigned(Player* bot);
     std::string BringBack(Player* caller, Guild* guild, ObjectGuid guid, Companion companion);
 
     mutable std::shared_mutex _lock;
     std::unordered_map<ObjectGuid::LowType, Companion> _companions;
+    std::unordered_map<ObjectGuid::LowType, AssignedItem> _assignedItems;  // by item guid
     uint32 _accountId = 0;
 };
 

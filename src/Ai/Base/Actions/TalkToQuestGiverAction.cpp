@@ -7,6 +7,7 @@
 #include "TalkToQuestGiverAction.h"
 #include "BroadcastHelper.h"
 #include "ChatHelper.h"
+#include "CompanionMgr.h"
 #include "Event.h"
 #include "ItemUsageValue.h"
 #include "Object.h"
@@ -140,6 +141,14 @@ ItemIds TalkToQuestGiverAction::BestRewards(Quest const* quest)
 {
     ItemIds returnIds;
     ItemUsage bestUsage = ITEM_USAGE_NONE;
+    auto const usageOf = [this](uint32 itemId) -> ItemUsage
+    {
+        // Custom: bot companions can't wear a reward above their cap, so it is worth its price at most
+        if (CompanionMgr::Instance().IsAboveSelfGearCap(bot, sObjectMgr->GetItemTemplate(itemId)))
+            return ITEM_USAGE_VENDOR;
+
+        return AI_VALUE2(ItemUsage, "item usage", itemId);
+    };
     if (quest->GetRewChoiceItemsCount() == 0)
         return returnIds;
     else if (quest->GetRewChoiceItemsCount() == 1)
@@ -148,7 +157,7 @@ ItemIds TalkToQuestGiverAction::BestRewards(Quest const* quest)
     {
         for (uint8 i = 0; i < quest->GetRewChoiceItemsCount(); ++i)
         {
-            ItemUsage usage = AI_VALUE2(ItemUsage, "item usage", quest->RewardChoiceItemId[i]);
+            ItemUsage usage = usageOf(quest->RewardChoiceItemId[i]);
             if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE)
                 bestUsage = ITEM_USAGE_EQUIP;
             else if (usage == ITEM_USAGE_BAD_EQUIP && bestUsage != ITEM_USAGE_EQUIP)
@@ -158,7 +167,7 @@ ItemIds TalkToQuestGiverAction::BestRewards(Quest const* quest)
         }
         for (uint8 i = 0; i < quest->GetRewChoiceItemsCount(); ++i)
         {
-            ItemUsage usage = AI_VALUE2(ItemUsage, "item usage", quest->RewardChoiceItemId[i]);
+            ItemUsage usage = usageOf(quest->RewardChoiceItemId[i]);
             if (usage == bestUsage || usage == ITEM_USAGE_REPLACE)
                 returnIds.insert(i);
         }

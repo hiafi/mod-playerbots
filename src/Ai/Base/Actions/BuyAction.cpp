@@ -6,6 +6,7 @@
 
 #include "BuyAction.h"
 #include "BudgetValues.h"
+#include "CompanionMgr.h"
 #include "DBCStores.h"
 #include "Event.h"
 #include "ItemCountValue.h"
@@ -94,6 +95,10 @@ bool BuyAction::Execute(Event event)
                 uint32 maxPurchases = 1;  // Default to buying once
                 ItemTemplate const* proto = sObjectMgr->GetItemTemplate(tItem->item);
                 if (!proto)
+                    continue;
+
+                // Custom: bot companions buy no gear above their cap on their own
+                if (CompanionMgr::Instance().IsAboveSelfGearCap(bot, proto))
                     continue;
 
                 if (proto->Class == ITEM_CLASS_CONSUMABLE || proto->Class == ITEM_CLASS_PROJECTILE)

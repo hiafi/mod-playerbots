@@ -5,6 +5,7 @@
  */
 
 #include "LootRollAction.h"
+#include "CompanionMgr.h"
 #include "Event.h"
 #include "Group.h"
 #include "ItemUsageValue.h"
@@ -39,6 +40,14 @@ bool LootRollAction::Execute(Event /*event*/)
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
         if (!proto)
             continue;
+
+        // Custom: bot companions never roll on gear above their cap, not even greed: a player hands it out
+        if (CompanionMgr::Instance().IsAboveSelfGearCap(bot, proto))
+        {
+            group->CountRollVote(bot->GetGUID(), guid, PASS);
+            voted = true;
+            continue;
+        }
 
         std::string itemUsageParam;
         if (randomProperty != 0)
@@ -118,6 +127,9 @@ bool LootRollAction::Execute(Event /*event*/)
 
 RollVote LootRollAction::CalculateRollVote(ItemTemplate const* proto, ItemUsage usage)
 {
+    if (CompanionMgr::Instance().IsAboveSelfGearCap(bot, proto))
+        return PASS;
+
     if (usage == ITEM_USAGE_NONE)
     {
         std::ostringstream out;

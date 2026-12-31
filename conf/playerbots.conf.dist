@@ -157,6 +157,11 @@ Playerbots.MaxAddedBots = 40
 # Default: 40 (0 = no new companions)
 Playerbots.MaxCompanionsPerGuild = 40
 
+# The highest item level of weapons and armor a companion takes and equips on its own. Anything better it only wears
+# when a player gave it: by master loot, in a trade, or with the "e [item]" command
+# Default: 60 (0 = no limit)
+Playerbots.CompanionSelfGearItemLevel = 60
+
 # Enable/Disable creating bots by addclass command (0 = GM only, 1 = enabled)
 # Default: 1 (enabled)
 Playerbots.AddClassCommand = 1
