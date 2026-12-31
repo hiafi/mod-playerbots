@@ -47,9 +47,46 @@ namespace
     // Must not start with a random bot account prefix ("rndbot", "rndcl"): the bot wipe and the pool pick by prefix
     constexpr char const* COMPANION_ACCOUNT = "COMPANIONS";
 
-    // A companion made from scratch starts in plain gear, never above the cap on self-obtained gear
-    constexpr uint32 START_GEAR_ITEM_LEVEL = 60;
+    // A companion made from scratch starts in plain gear, up to the cap on self-obtained gear
     constexpr uint32 START_GEAR_QUALITY = ITEM_QUALITY_UNCOMMON;
+
+    bool IsAboveCap(ItemTemplate const* proto)
+    {
+        uint32 const cap = sPlayerbotAIConfig.CompanionSelfGearItemLevel;
+        if (!cap || !proto || proto->ItemLevel <= cap)
+            return false;
+
+        // Tier tokens are epic junk
+        if (proto->Class == ITEM_CLASS_MISC)
+            return proto->SubClass == ITEM_SUBCLASS_JUNK && proto->Quality == ITEM_QUALITY_EPIC;
+
+        return (proto->Class == ITEM_CLASS_WEAPON || proto->Class == ITEM_CLASS_ARMOR) &&
+               proto->InventoryType != INVTYPE_BODY && proto->InventoryType != INVTYPE_TABARD;
+    }
+
+    PlayerbotFactory PlainGearFactory(Player* bot, uint32 level)
+    {
+        return PlayerbotFactory(bot, level, START_GEAR_QUALITY,
+                                PlayerbotFactory::CalcMixedGearScore(sPlayerbotAIConfig.CompanionSelfGearItemLevel,
+                                                                     START_GEAR_QUALITY));
+    }
+
+    // True when it took something off
+    bool DestroyEquippedAboveCap(Player* bot)
+    {
+        bool removed = false;
+        for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        {
+            Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+            if (item && IsAboveCap(item->GetTemplate()))
+            {
+                bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
+                removed = true;
+            }
+        }
+
+        return removed;
+    }
 
     std::string NameOf(ObjectGuid guid)
     {
@@ -141,11 +178,23 @@ void CompanionMgr::Load()
         } while (result->NextRow());
     }
 
+    std::unordered_map<ObjectGuid::LowType, AssignedItem> items;
+    stmt = PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_SEL_COMPANION_ITEMS);
+    if (PreparedQueryResult result = PlayerbotsDatabase.Query(stmt))
+    {
+        do
+        {
+            Field* fields = result->Fetch();
+            items[fields[0].Get<uint32>()] = {fields[1].Get<uint32>(), fields[2].Get<uint32>()};
+        } while (result->NextRow());
+    }
+
     std::size_t const count = companions.size();
     uint32 const accountId = AccountMgr::GetId(COMPANION_ACCOUNT);
     {
         std::unique_lock<std::shared_mutex> guard(_lock);
         _companions = std::move(companions);
+        _assignedItems = std::move(items);
         _accountId = accountId;
     }
 
@@ -176,6 +225,98 @@ bool CompanionMgr::IsCompanion(ObjectGuid guid) const
 }
 
 bool CompanionMgr::IsCompanion(Player* bot) const { return bot && IsCompanion(bot->GetGUID()); }
+
+bool CompanionMgr::IsPerson(Player* player) { return IsRealPlayer(player) || (player && IsSelfBot(player)); }
+
+bool CompanionMgr::IsAboveSelfGearCap(Player* bot, ItemTemplate const* proto) const
+{
+    return IsAboveCap(proto) && IsCompanion(bot);
+}
+
+bool CompanionMgr::IsEquipBlocked(Player* bot, Item* item) const
+{
+    if (!item || !IsAboveSelfGearCap(bot, item->GetTemplate()))
+        return false;
+
+    // The owner and entry checks keep a stale mark harmless when an item guid is used again
+    std::shared_lock<std::shared_mutex> guard(_lock);
+    auto const itr = _assignedItems.find(item->GetGUID().GetCounter());
+    return itr == _assignedItems.end() || itr->second.OwnerGuid != bot->GetGUID().GetCounter() ||
+           itr->second.Entry != item->GetEntry();
+}
+
+void CompanionMgr::MarkAssigned(Player* bot, Item* item)
+{
+    if (!IsEquipBlocked(bot, item))
+        return;
+
+    ObjectGuid::LowType const itemGuid = item->GetGUID().GetCounter();
+    AssignedItem const assigned = {bot->GetGUID().GetCounter(), item->GetEntry()};
+    {
+        std::unique_lock<std::shared_mutex> guard(_lock);
+        _assignedItems[itemGuid] = assigned;
+    }
+
+    PlayerbotsDatabasePreparedStatement* stmt =
+        PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_REP_COMPANION_ITEM);
+    stmt->SetData(0, itemGuid);
+    stmt->SetData(1, assigned.OwnerGuid);
+    stmt->SetData(2, assigned.Entry);
+    PlayerbotsDatabase.Execute(stmt);
+}
+
+void CompanionMgr::OnItemStored(Player* bot, Item* item)
+{
+    if (!IsEquipBlocked(bot, item))
+        return;
+
+    Group* group = bot->GetGroup();
+    if (!group || group->GetLootMethod() != MASTER_LOOT)
+        return;
+
+    // The master looter hands items out of an open loot window. With a window of its own the bot looted this itself
+    Player* looter = ObjectAccessor::FindConnectedPlayer(group->GetMasterLooterGuid());
+    if (IsPerson(looter) && looter->GetLootGUID() && !bot->GetLootGUID())
+        MarkAssigned(bot, item);
+}
+
+void CompanionMgr::OnItemMoved(Player* bot, Item* item)
+{
+    if (!IsEquipBlocked(bot, item))
+        return;
+
+    // Still set while the trade moves its items
+    Player* trader = bot->GetTrader();
+    if (IsPerson(trader))
+        MarkAssigned(bot, item);
+}
+
+void CompanionMgr::PruneAssigned(Player* bot)
+{
+    std::vector<ObjectGuid::LowType> gone;
+    {
+        std::unique_lock<std::shared_mutex> guard(_lock);
+        for (auto itr = _assignedItems.begin(); itr != _assignedItems.end();)
+        {
+            if (itr->second.OwnerGuid == bot->GetGUID().GetCounter() &&
+                !bot->GetItemByGuid(ObjectGuid::Create<HighGuid::Item>(itr->first)))
+            {
+                gone.push_back(itr->first);
+                itr = _assignedItems.erase(itr);
+            }
+            else
+                ++itr;
+        }
+    }
+
+    for (ObjectGuid::LowType itemGuid : gone)
+    {
+        PlayerbotsDatabasePreparedStatement* stmt =
+            PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_DEL_COMPANION_ITEM);
+        stmt->SetData(0, itemGuid);
+        PlayerbotsDatabase.Execute(stmt);
+    }
+}
 
 void CompanionMgr::Store(ObjectGuid guid, Companion const& companion)
 {
@@ -337,6 +478,10 @@ std::string CompanionMgr::RecruitRandomBot(Player* caller, Guild* guild, Player*
     }
 
     LeaveArenaTeams(bot);
+
+    // It keeps its gear up to the cap. Saved by the logout below
+    if (DestroyEquippedAboveCap(bot))
+        PlainGearFactory(bot, bot->GetLevel()).InitEquipment(true);
 
     // Out of the pool first, so the pool does not log it back in. Its spec slot stays stored
     sRandomPlayerbotMgr.RemoveFromPool(guid.GetCounter());
@@ -601,20 +746,15 @@ void CompanionMgr::OnBotLogin(Player* bot)
     // A former random bot may carry it (RandomBotFixedLevel)
     bot->RemovePlayerFlag(PLAYER_FLAGS_NO_XP_GAIN);
 
+    PruneAssigned(bot);
+
     if (!companion.StartLevel)
         return;
 
-    PlayerbotFactory factory(bot, companion.StartLevel, START_GEAR_QUALITY,
-                             PlayerbotFactory::CalcMixedGearScore(START_GEAR_ITEM_LEVEL, START_GEAR_QUALITY));
-    factory.Randomize(false);
+    PlainGearFactory(bot, companion.StartLevel).Randomize(false);
 
     // White and grey items can pass the factory's score limit
-    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
-    {
-        Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-        if (item && item->GetTemplate()->ItemLevel > START_GEAR_ITEM_LEVEL)
-            bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
-    }
+    DestroyEquippedAboveCap(bot);
 
     bot->SaveToDB(false, false);
 

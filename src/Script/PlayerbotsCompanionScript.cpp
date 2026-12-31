@@ -10,6 +10,7 @@
 #include "GuildScript.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "PlayerScript.h"
 #include "PlayerbotAIConfig.h"
 #include "SharedDefines.h"
 #include "Util.h"
@@ -173,8 +174,36 @@ public:
     }
 };
 
+class CompanionPlayerScript : public PlayerScript
+{
+public:
+    CompanionPlayerScript()
+        : PlayerScript("CompanionPlayerScript", {PLAYERHOOK_CAN_EQUIP_ITEM, PLAYERHOOK_ON_STORE_NEW_ITEM,
+                                                 PLAYERHOOK_ON_AFTER_MOVE_ITEM_TO_INVENTORY})
+    {
+    }
+
+    bool OnPlayerCanEquipItem(Player* player, uint8 /*slot*/, uint16& /*dest*/, Item* item, bool /*swap*/,
+                              bool notLoading) override
+    {
+        // An item outside the world is only a probe ("would this be an upgrade?"), which must get a true answer
+        return !notLoading || !item->IsInWorld() || !CompanionMgr::Instance().IsEquipBlocked(player, item);
+    }
+
+    void OnPlayerStoreNewItem(Player* player, Item* item, uint32 /*count*/) override
+    {
+        CompanionMgr::Instance().OnItemStored(player, item);
+    }
+
+    void OnPlayerAfterMoveItemToInventory(Player* player, Item* item, bool /*update*/) override
+    {
+        CompanionMgr::Instance().OnItemMoved(player, item);
+    }
+};
+
 void AddPlayerbotsCompanionScripts()
 {
+    new CompanionPlayerScript();
     new companion_commandscript();
     new CompanionGuildScript();
 }

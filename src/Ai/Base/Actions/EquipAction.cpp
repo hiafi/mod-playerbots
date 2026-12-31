@@ -5,6 +5,7 @@
  */
 
 #include "EquipAction.h"
+#include "CompanionMgr.h"
 #include "Event.h"
 #include "ItemCountValue.h"
 #include "ItemPackets.h"
@@ -18,6 +19,19 @@ bool EquipAction::Execute(Event event)
 {
     std::string const text = event.getParam();
     ItemIds ids = chat->parseItems(text);
+
+    // Custom: bot companions, a player's order allows an item above the companion's own cap
+    if (CompanionMgr::IsPerson(event.getOwner()))
+    {
+        for (uint32 id : ids)
+        {
+            FindItemByIdVisitor visitor(id);
+            IterateItems(&visitor);
+            for (Item* item : visitor.GetResult())
+                CompanionMgr::Instance().MarkAssigned(bot, item);
+        }
+    }
+
     EquipItems(ids);
     return true;
 }
@@ -355,6 +369,10 @@ ItemIds EquipAction::SelectInventoryItemsToEquip()
         //TODO Expand to Glyphs and Gems, that can be placed in equipment
         //Pre-filter non-equipable items
         if (itemTemplate->InventoryType == INVTYPE_NON_EQUIP)
+            continue;
+
+        // Custom: bot companions wear gear above their cap only when a player gave it
+        if (CompanionMgr::Instance().IsEquipBlocked(bot, item))
             continue;
 
         int32 randomProperty = item->GetItemRandomPropertyId();

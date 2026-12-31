@@ -141,6 +141,13 @@ void PlayerbotsDatabaseConnection::DoPrepareStatements()
         "INSERT INTO playerbots_companion (guid, guild_id, recruiter_guid, start_level) VALUES (?, ?, ?, ?) "
         "ON DUPLICATE KEY UPDATE guild_id = VALUES(guild_id), recruiter_guid = VALUES(recruiter_guid), "
         "start_level = VALUES(start_level)", CONNECTION_ASYNC);
+    PrepareStatement(PLAYERBOTS_SEL_COMPANION_ITEMS,
+        "SELECT item_guid, owner_guid, item_entry FROM playerbots_companion_item", CONNECTION_SYNCH);
+    PrepareStatement(PLAYERBOTS_REP_COMPANION_ITEM,
+        "REPLACE INTO playerbots_companion_item (item_guid, owner_guid, item_entry) VALUES (?, ?, ?)",
+        CONNECTION_ASYNC);
+    PrepareStatement(PLAYERBOTS_DEL_COMPANION_ITEM, "DELETE FROM playerbots_companion_item WHERE item_guid = ?",
+        CONNECTION_ASYNC);
 }
 PlayerbotsDatabaseConnection::PlayerbotsDatabaseConnection(MySQLConnectionInfo& connInfo) : MySQLConnection(connInfo)
 {

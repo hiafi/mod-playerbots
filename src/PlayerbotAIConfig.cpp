@@ -672,6 +672,7 @@ bool PlayerbotAIConfig::Initialize()
 
     MaxAddedBots = sConfigMgr->GetOption<int32>("Playerbots.MaxAddedBots", 40);
     MaxCompanionsPerGuild = sConfigMgr->GetOption<uint32>("Playerbots.MaxCompanionsPerGuild", 40);
+    CompanionSelfGearItemLevel = sConfigMgr->GetOption<uint32>("Playerbots.CompanionSelfGearItemLevel", 60);
     AddClassCommand = sConfigMgr->GetOption<int32>("Playerbots.AddClassCommand", 1);
     AddClassAccountPoolSize = sConfigMgr->GetOption<int32>("Playerbots.AddClassAccountPoolSize", 50);
     AddClassRandomCharacter = sConfigMgr->GetOption<bool>("Playerbots.AddClassRandomCharacter", false);

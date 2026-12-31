@@ -434,6 +434,7 @@ public:
     float AutoInitEquipLevelLimitRatio;
     int32 MaxAddedBots;
     uint32 MaxCompanionsPerGuild;  // Custom: bot companions
+    uint32 CompanionSelfGearItemLevel;  // Custom: bot companions
     int32 AddClassCommand;
     int32 AddClassAccountPoolSize;
     bool AddClassRandomCharacter;
