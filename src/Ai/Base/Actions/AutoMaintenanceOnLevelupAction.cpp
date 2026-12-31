@@ -7,6 +7,7 @@
 #include "AutoMaintenanceOnLevelupAction.h"
 #include "AiFactory.h"
 #include "BroadcastHelper.h"
+#include "CompanionMgr.h"
 #include "DeathKnightReworkIds.h"
 #include "HeroMechanics.h"
 #include "PlayerbotAIConfig.h"
@@ -20,18 +21,21 @@ bool AutoMaintenanceOnLevelupAction::Execute(Event /*event*/)
 {
     AutoPickTalents();
 
+    // Custom: the bots whose talents were just picked, see AutoPickTalents
+    bool const levelsAlone = sRandomPlayerbotMgr.IsRandomBot(bot) || CompanionMgr::Instance().IsCompanion(bot);
+
     // Rework: a Blood Death Knight becomes a tank at level 10 (Blood Presence). The engines cache the strategy type
     // when they start, so rebuild the strategies once, now that the talents are picked
     // Custom: HC10 profile class
     if (PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT && bot->GetLevel() == ai::dk_rework::TANK_MIN_LEVEL &&
-        sRandomPlayerbotMgr.IsRandomBot(bot))
+        levelsAlone)
         botAI->ResetStrategies();
 
     // Rework: a rogue's spec, and with it the tank role of the Combat tank build, starts with its first talent point.
     // The engines cache the strategy type when they start, so rebuild the strategies once, now that it is picked
     // Custom: HC10 profile class
     if (PlayerbotAI::BotClass(bot) == CLASS_ROGUE && bot->GetLevel() == ai::rogue_rework::FIRST_TALENT_LEVEL &&
-        sRandomPlayerbotMgr.IsRandomBot(bot))
+        levelsAlone)
         botAI->ResetStrategies();
 
     AutoLearnSpell();
@@ -55,7 +59,8 @@ void AutoMaintenanceOnLevelupAction::AutoTeleportForLevel()
 
 void AutoMaintenanceOnLevelupAction::AutoPickTalents()
 {
-    bool const isRandomBot = sRandomPlayerbotMgr.IsRandomBot(bot);
+    // Custom: a companion levels its talents like a random bot does
+    bool const isRandomBot = sRandomPlayerbotMgr.IsRandomBot(bot) || CompanionMgr::Instance().IsCompanion(bot);
     if (!(isRandomBot ? sPlayerbotAIConfig.AutoPickTalents
                       : sPlayerbotAIConfig.AutoPickTalentsForPlayerControlledBots))
         return;
@@ -103,14 +108,16 @@ void AutoMaintenanceOnLevelupAction::AutoLearnSpell()
 void AutoMaintenanceOnLevelupAction::LearnSpells(std::ostringstream* out)
 {
     BroadcastHelper::BroadcastLevelup(botAI, bot);
-    if (sPlayerbotAIConfig.AutoLearnTrainerSpells && sRandomPlayerbotMgr.IsRandomBot(bot))
+    // Custom: a companion learns its spells like a random bot does
+    bool const learnsAlone = sRandomPlayerbotMgr.IsRandomBot(bot) || CompanionMgr::Instance().IsCompanion(bot);
+    if (sPlayerbotAIConfig.AutoLearnTrainerSpells && learnsAlone)
         LearnTrainerSpells(out);
     // Custom: Classless Hero HC10 - an addclass Hero bot has no class trainer (core refuses a Hero at every one), so
     // it learns its profile kit up to the new level here; a stock addclass bot still goes to its trainer
     else if (sPlayerbotAIConfig.AutoLearnTrainerSpells && Hero::IsHero(bot))
         PlayerbotFactory(bot, bot->GetLevel()).InitClassSpells();
 
-    if (sPlayerbotAIConfig.AutoLearnQuestSpells && sRandomPlayerbotMgr.IsRandomBot(bot))
+    if (sPlayerbotAIConfig.AutoLearnQuestSpells && learnsAlone)
         LearnQuestSpells(out);
 }
 

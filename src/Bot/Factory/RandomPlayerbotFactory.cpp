@@ -180,6 +180,19 @@ Player* RandomPlayerbotFactory::CreateRandomBot(WorldSession* session, uint8 cls
         return nullptr;
     }
 
+    return CreateCharacter(session, race, cls, gender, name);
+}
+
+bool RandomPlayerbotFactory::CanCreate(uint8 race, uint8 cls)
+{
+    return !((1 << (race - 1)) & sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_RACEMASK)) &&
+           !((1 << (cls - 1)) & sWorld->getIntConfig(CONFIG_CHARACTER_CREATING_DISABLED_CLASSMASK)) &&
+           IsValidRaceClassCombination(race, cls, sWorld->getIntConfig(CONFIG_EXPANSION));
+}
+
+Player* RandomPlayerbotFactory::CreateCharacter(WorldSession* session, uint8 race, uint8 cls, uint8 gender,
+                                                std::string const& name)
+{
     std::vector<uint8> skinColors, facialHairTypes;
     std::vector<std::pair<uint8, uint8>> faces, hairs;
     for (CharSectionsEntry const* charSection : sCharSectionsStore)

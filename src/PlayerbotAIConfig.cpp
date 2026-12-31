@@ -671,6 +671,7 @@ bool PlayerbotAIConfig::Initialize()
     AutoInitEquipLevelLimitRatio = sConfigMgr->GetOption<float>("Playerbots.AutoInitEquipLevelLimitRatio", 1.0);
 
     MaxAddedBots = sConfigMgr->GetOption<int32>("Playerbots.MaxAddedBots", 40);
+    MaxCompanionsPerGuild = sConfigMgr->GetOption<uint32>("Playerbots.MaxCompanionsPerGuild", 40);
     AddClassCommand = sConfigMgr->GetOption<int32>("Playerbots.AddClassCommand", 1);
     AddClassAccountPoolSize = sConfigMgr->GetOption<int32>("Playerbots.AddClassAccountPoolSize", 50);
     AddClassRandomCharacter = sConfigMgr->GetOption<bool>("Playerbots.AddClassRandomCharacter", false);

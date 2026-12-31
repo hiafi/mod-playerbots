@@ -133,6 +133,14 @@ void PlayerbotsDatabaseConnection::DoPrepareStatements()
         "REPLACE INTO playerbots_hero_profile (guid, profile_class) VALUES (?, ?)", CONNECTION_ASYNC);
     PrepareStatement(PLAYERBOTS_DEL_HERO_PROFILE, "DELETE FROM playerbots_hero_profile WHERE guid = ?",
         CONNECTION_ASYNC);
+
+    // Custom: bot companions. The upsert keeps recruited_at
+    PrepareStatement(PLAYERBOTS_SEL_COMPANIONS,
+        "SELECT guid, guild_id, recruiter_guid, start_level FROM playerbots_companion", CONNECTION_SYNCH);
+    PrepareStatement(PLAYERBOTS_REP_COMPANION,
+        "INSERT INTO playerbots_companion (guid, guild_id, recruiter_guid, start_level) VALUES (?, ?, ?, ?) "
+        "ON DUPLICATE KEY UPDATE guild_id = VALUES(guild_id), recruiter_guid = VALUES(recruiter_guid), "
+        "start_level = VALUES(start_level)", CONNECTION_ASYNC);
 }
 PlayerbotsDatabaseConnection::PlayerbotsDatabaseConnection(MySQLConnectionInfo& connInfo) : MySQLConnection(connInfo)
 {

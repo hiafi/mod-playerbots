@@ -11,6 +11,7 @@
 #include "CharacterCache.h"
 #include "CharacterPackets.h"
 #include "Common.h"
+#include "CompanionMgr.h"
 #include "Containers.h"
 #include "DatabaseEnv.h"
 #include "Define.h"
@@ -675,6 +676,8 @@ void PlayerbotHolder::OnBotLogin(Player* const bot)
         PlayerbotFactory factory(bot, master->GetLevel(), ITEM_QUALITY_LEGENDARY, mixedGearScore);
         factory.Randomize(false);
     }
+
+    CompanionMgr::Instance().OnBotLogin(bot);  // Custom: bot companions
 
     // bots join World chat if not solo oriented
     if (bot->GetLevel() >= 10 && sRandomPlayerbotMgr.IsRandomBot(bot) && GET_PLAYERBOT_AI(bot) &&

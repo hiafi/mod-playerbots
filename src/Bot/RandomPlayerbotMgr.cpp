@@ -15,6 +15,7 @@
 #include "Common.h"
 #include "DBCStores.h"
 #include "DBCStructure.h"
+#include "CompanionMgr.h"
 #include "DatabaseEnv.h"
 #include "Define.h"
 #include "FleeManager.h"
@@ -2924,6 +2925,10 @@ void RandomPlayerbotMgr::OnPlayerLogout(Player* player)
 
 void RandomPlayerbotMgr::OnBotLoginInternal(Player* const bot)
 {
+    // Custom: a companion lands here when its master left while it was loading; it is about to log out again
+    if (CompanionMgr::Instance().IsCompanion(bot))
+        return;
+
     if (_isBotLogging)
     {
         LOG_INFO("playerbots", "{}/{} Bot {} logged in", playerBots.size(),
@@ -3689,6 +3694,12 @@ void RandomPlayerbotMgr::RandomTeleportForRpg(Player* bot)
     LOG_DEBUG("playerbots", "Random teleporting bot {} for RPG ({} locations available)", bot->GetName().c_str(),
               rpgLocsCacheLevel[race].size());
     RandomTeleport(bot, rpgLocsCacheLevel[race][level], true);
+}
+
+void RandomPlayerbotMgr::RemoveFromPool(uint32 bot)
+{
+    SetEventValue(bot, "add", 0, 0);
+    currentBots.erase(bot);
 }
 
 void RandomPlayerbotMgr::Remove(Player* bot)

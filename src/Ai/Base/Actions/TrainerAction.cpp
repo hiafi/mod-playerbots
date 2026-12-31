@@ -8,6 +8,7 @@
 #include "AiFactory.h"
 #include "BisListMgr.h"
 #include "BudgetValues.h"
+#include "CompanionMgr.h"
 #include "Event.h"
 #include "HeroAbilities.h"
 #include "HeroMechanics.h"
@@ -351,6 +352,14 @@ bool BisGearAction::RunAutogearFallback(uint16 effectiveIlvl)
 
 bool BisGearAction::Execute(Event event)
 {
+    // Custom: a companion's gear is what it earned or was given, so nothing generates gear for it
+    if (CompanionMgr::Instance().IsCompanion(bot))
+    {
+        botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+            "autogear_companion_refused_error", "I'm a companion. I only wear gear I earned or was given.", {}));
+        return false;
+    }
+
     if (!sPlayerbotAIConfig.AutoGearBisCommand)
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
@@ -609,6 +618,14 @@ static uint32 GetWornItemLevelAverage(Player* player)
 
 bool AutoGearAction::Execute(Event event)
 {
+    // Custom: a companion's gear is what it earned or was given, so nothing generates gear for it
+    if (CompanionMgr::Instance().IsCompanion(bot))
+    {
+        botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
+            "autogear_companion_refused_error", "I'm a companion. I only wear gear I earned or was given.", {}));
+        return false;
+    }
+
     if (!sPlayerbotAIConfig.AutoGearCommand)
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
