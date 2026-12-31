@@ -136,11 +136,13 @@ void PlayerbotsDatabaseConnection::DoPrepareStatements()
 
     // Custom: bot companions. The upsert keeps recruited_at
     PrepareStatement(PLAYERBOTS_SEL_COMPANIONS,
-        "SELECT guid, guild_id, recruiter_guid, start_level FROM playerbots_companion", CONNECTION_SYNCH);
+        "SELECT guid, guild_id, recruiter_guid, start_level, spec_tab, role FROM playerbots_companion",
+        CONNECTION_SYNCH);
     PrepareStatement(PLAYERBOTS_REP_COMPANION,
-        "INSERT INTO playerbots_companion (guid, guild_id, recruiter_guid, start_level) VALUES (?, ?, ?, ?) "
+        "INSERT INTO playerbots_companion (guid, guild_id, recruiter_guid, start_level, spec_tab, role) "
+        "VALUES (?, ?, ?, ?, ?, ?) "
         "ON DUPLICATE KEY UPDATE guild_id = VALUES(guild_id), recruiter_guid = VALUES(recruiter_guid), "
-        "start_level = VALUES(start_level)", CONNECTION_ASYNC);
+        "start_level = VALUES(start_level), spec_tab = VALUES(spec_tab), role = VALUES(role)", CONNECTION_ASYNC);
     PrepareStatement(PLAYERBOTS_SEL_COMPANION_ITEMS,
         "SELECT item_guid, owner_guid, item_entry FROM playerbots_companion_item", CONNECTION_SYNCH);
     PrepareStatement(PLAYERBOTS_REP_COMPANION_ITEM,
@@ -148,6 +150,20 @@ void PlayerbotsDatabaseConnection::DoPrepareStatements()
         CONNECTION_ASYNC);
     PrepareStatement(PLAYERBOTS_DEL_COMPANION_ITEM, "DELETE FROM playerbots_companion_item WHERE item_guid = ?",
         CONNECTION_ASYNC);
+    PrepareStatement(PLAYERBOTS_SEL_COMPANION_TEAMS, "SELECT id, guild_id, name FROM playerbots_companion_team",
+        CONNECTION_SYNCH);
+    PrepareStatement(PLAYERBOTS_REP_COMPANION_TEAM,
+        "REPLACE INTO playerbots_companion_team (id, guild_id, name) VALUES (?, ?, ?)", CONNECTION_ASYNC);
+    PrepareStatement(PLAYERBOTS_DEL_COMPANION_TEAM, "DELETE FROM playerbots_companion_team WHERE id = ?",
+        CONNECTION_ASYNC);
+    PrepareStatement(PLAYERBOTS_SEL_COMPANION_TEAM_MEMBERS,
+        "SELECT team_id, guid FROM playerbots_companion_team_member", CONNECTION_SYNCH);
+    PrepareStatement(PLAYERBOTS_REP_COMPANION_TEAM_MEMBER,
+        "REPLACE INTO playerbots_companion_team_member (team_id, guid) VALUES (?, ?)", CONNECTION_ASYNC);
+    PrepareStatement(PLAYERBOTS_DEL_COMPANION_TEAM_MEMBER,
+        "DELETE FROM playerbots_companion_team_member WHERE team_id = ? AND guid = ?", CONNECTION_ASYNC);
+    PrepareStatement(PLAYERBOTS_DEL_COMPANION_TEAM_MEMBERS,
+        "DELETE FROM playerbots_companion_team_member WHERE team_id = ?", CONNECTION_ASYNC);
 }
 PlayerbotsDatabaseConnection::PlayerbotsDatabaseConnection(MySQLConnectionInfo& connInfo) : MySQLConnection(connInfo)
 {

@@ -7,6 +7,7 @@
 #include "CompanionMgr.h"
 
 #include "AccountMgr.h"
+#include "AiFactory.h"
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
 #include "CharacterCache.h"
@@ -37,10 +38,13 @@
 #include "RandomPlayerbotMgr.h"
 #include "StringFormat.h"
 #include "Timer.h"
+#include "Util.h"
 #include "WorldSession.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -53,6 +57,10 @@ namespace
     // A companion made from scratch starts in plain gear, and never above this whatever the cap is set to
     constexpr uint32 START_GEAR_ITEM_LEVEL = 60;
     constexpr uint32 START_GEAR_QUALITY = ITEM_QUALITY_UNCOMMON;
+
+    constexpr std::size_t MAX_TEAMS_PER_GUILD = 12;
+    constexpr std::size_t MAX_TEAM_NAME_LETTERS = 24;
+    constexpr std::size_t MAX_BUSY_NAMES = 5;
 
     uint32 PlainGearItemLevel()
     {
@@ -141,6 +149,19 @@ namespace
         return botAI ? botAI->GetMaster() : nullptr;
     }
 
+    CompanionRole RoleOf(Player* bot)
+    {
+        if (PlayerbotAI::IsTank(bot, true))
+            return CompanionRole::Tank;
+
+        return PlayerbotAI::IsHeal(bot, true) ? CompanionRole::Healer : CompanionRole::Damage;
+    }
+
+    bool IsGearSlot(uint8 slot)
+    {
+        return slot < EQUIPMENT_SLOT_END && slot != EQUIPMENT_SLOT_BODY && slot != EQUIPMENT_SLOT_TABARD;
+    }
+
     // Bot arena teams are part of the random pool. A team it leads passes to another member, or ends without one
     void LeaveArenaTeams(Player* bot)
     {
@@ -195,6 +216,25 @@ namespace
     private:
         ObjectGuid _guid;
     };
+
+    // Builds and hands over a roster on the world thread
+    class CompanionRosterOperation : public PlayerbotOperation
+    {
+    public:
+        explicit CompanionRosterOperation(std::function<void()> build) : _build(std::move(build)) {}
+
+        bool Execute() override
+        {
+            _build();
+            return true;
+        }
+
+        uint32 GetPriority() const override { return 50; }
+        std::string GetName() const override { return "CompanionRoster"; }
+
+    private:
+        std::function<void()> _build;
+    };
 }
 
 void CompanionMgr::Load()
@@ -212,6 +252,8 @@ void CompanionMgr::Load()
             companion.GuildId = fields[1].Get<uint32>();
             companion.RecruiterGuid = fields[2].Get<uint32>();
             companion.StartLevel = fields[3].Get<uint8>();
+            companion.SpecTab = fields[4].Get<uint8>();
+            companion.Role = static_cast<CompanionRole>(fields[5].Get<uint8>());
             companions[fields[0].Get<uint32>()] = companion;
         } while (result->NextRow());
     }
@@ -224,6 +266,29 @@ void CompanionMgr::Load()
         {
             Field* fields = result->Fetch();
             items[fields[0].Get<uint32>()] = {fields[1].Get<uint32>(), fields[2].Get<uint32>()};
+        } while (result->NextRow());
+    }
+
+    _teams.clear();
+    stmt = PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_SEL_COMPANION_TEAMS);
+    if (PreparedQueryResult result = PlayerbotsDatabase.Query(stmt))
+    {
+        do
+        {
+            Field* fields = result->Fetch();
+            _teams[fields[0].Get<uint32>()] = {fields[1].Get<uint32>(), fields[2].Get<std::string>(), {}};
+        } while (result->NextRow());
+    }
+
+    stmt = PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_SEL_COMPANION_TEAM_MEMBERS);
+    if (PreparedQueryResult result = PlayerbotsDatabase.Query(stmt))
+    {
+        do
+        {
+            Field* fields = result->Fetch();
+            auto const itr = _teams.find(fields[0].Get<uint32>());
+            if (itr != _teams.end())
+                itr->second.Members.insert(fields[1].Get<uint32>());
         } while (result->NextRow());
     }
 
@@ -367,6 +432,8 @@ void CompanionMgr::Store(ObjectGuid guid, Companion const& companion)
     stmt->SetData(1, companion.GuildId);
     stmt->SetData(2, companion.RecruiterGuid);
     stmt->SetData(3, companion.StartLevel);
+    stmt->SetData(4, companion.SpecTab);
+    stmt->SetData(5, static_cast<uint8>(companion.Role));
     PlayerbotsDatabase.Execute(stmt);
 }
 
@@ -790,7 +857,10 @@ void CompanionMgr::OnBotLogin(Player* bot)
     PruneAssigned(bot);
 
     if (!companion.StartLevel)
+    {
+        SaveSpec(bot);
         return;
+    }
 
     PlainGearFactory(bot, companion.StartLevel).Randomize(false);
 
@@ -801,6 +871,393 @@ void CompanionMgr::OnBotLogin(Player* bot)
 
     companion.StartLevel = 0;
     Store(bot->GetGUID(), companion);
+    SaveSpec(bot);
+}
+
+void CompanionMgr::SaveSpec(Player* bot)
+{
+    Companion companion;
+    // Before the first login is done its talents are not picked yet
+    if (!bot || !Find(bot->GetGUID(), companion) || companion.StartLevel)
+        return;
+
+    uint8 const specTab = AiFactory::GetPlayerSpecTab(bot);
+    CompanionRole const role = RoleOf(bot);
+    if (companion.SpecTab == specTab && companion.Role == role)
+        return;
+
+    companion.SpecTab = specTab;
+    companion.Role = role;
+    Store(bot->GetGUID(), companion);
+}
+
+std::vector<CompanionInfo> CompanionMgr::BuildRoster(Player* caller, GearByOwner const& offlineGear) const
+{
+    std::vector<CompanionInfo> roster;
+    Guild* guild = sGuildMgr->GetGuildById(caller->GetGuildId());
+    if (!guild)
+        return roster;
+
+    for (ObjectGuid guid : GetActive(guild->GetId()))
+    {
+        Companion companion;
+        CharacterCacheEntry const* entry = sCharacterCache->GetCharacterCacheByGuid(guid);
+        if (!entry || !Find(guid, companion))
+            continue;
+
+        CompanionInfo& info = roster.emplace_back();
+        info.Guid = guid;
+        info.Name = entry->Name;
+        info.Class = entry->Class;
+        info.Race = entry->Race;
+        info.Gender = entry->Sex;
+        info.Level = entry->Level;
+        info.SpecTab = companion.SpecTab;
+        info.Role = companion.Role;
+        info.CanRelease = companion.RecruiterGuid == caller->GetGUID().GetCounter() ||
+                          guild->GetLeaderGUID() == caller->GetGUID();
+
+        Player* bot = ObjectAccessor::FindConnectedPlayer(guid);
+        if (!bot)
+        {
+            auto const itr = offlineGear.find(guid.GetCounter());
+            if (itr != offlineGear.end())
+                info.Gear = itr->second;
+
+            continue;
+        }
+
+        info.Level = bot->GetLevel();
+        if (!companion.StartLevel)
+        {
+            info.SpecTab = AiFactory::GetPlayerSpecTab(bot);
+            info.Role = RoleOf(bot);
+        }
+
+        Player* master = MasterOf(bot);
+        if (master != caller)
+            info.Status = CompanionStatus::WithOther;
+        else if (caller->GetGroup() && bot->GetGroup() == caller->GetGroup())
+            info.Status = CompanionStatus::InGroup;
+        else
+            info.Status = CompanionStatus::WithCaller;
+
+        if (master)
+            info.MasterName = master->GetName();
+
+        for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        {
+            Item* item = IsGearSlot(slot) ? bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) : nullptr;
+            if (item)
+                info.Gear.push_back({slot, item->GetEntry(), item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT),
+                                     item->GetItemRandomPropertyId()});
+        }
+    }
+
+    return roster;
+}
+
+void CompanionMgr::RequestRoster(Player* caller, RosterCallback callback)
+{
+    std::string guids;
+    for (ObjectGuid guid : GetActive(caller->GetGuildId()))
+    {
+        if (!ObjectAccessor::FindConnectedPlayer(guid))
+            guids += Acore::StringFormat("{}{}", guids.empty() ? "" : ",", guid.GetCounter());
+    }
+
+    if (guids.empty())
+    {
+        callback(caller, BuildRoster(caller, {}));
+        return;
+    }
+
+    // The enchantments start with the permanent one's id
+    QueryCallback query = CharacterDatabase.AsyncQuery(Acore::StringFormat(
+        "SELECT ci.guid, ci.slot, ii.itemEntry, ii.randomPropertyId, ii.enchantments FROM character_inventory ci "
+        "JOIN item_instance ii ON ii.guid = ci.item WHERE ci.guid IN ({}) AND ci.bag = 0 AND ci.slot < {}",
+        guids, uint32(EQUIPMENT_SLOT_END)));
+
+    // The session runs its callbacks on a map thread too, and the roster reads bots on every map
+    ObjectGuid const callerGuid = caller->GetGUID();
+    caller->GetSession()->GetQueryProcessor().AddCallback(query.WithCallback(
+        [callerGuid, callback = std::move(callback)](QueryResult result)
+        {
+            GearByOwner gear;
+            if (result)
+            {
+                do
+                {
+                    Field* fields = result->Fetch();
+                    uint8 const slot = fields[1].Get<uint8>();
+                    if (IsGearSlot(slot))
+                        gear[fields[0].Get<uint32>()].push_back(
+                            {slot, fields[2].Get<uint32>(),
+                             uint32(std::strtoul(fields[4].Get<std::string>().c_str(), nullptr, 10)),
+                             fields[3].Get<int32>()});
+                } while (result->NextRow());
+            }
+
+            PlayerbotWorldThreadProcessor::instance().QueueOperation(std::make_unique<CompanionRosterOperation>(
+                [callerGuid, callback, gear = std::move(gear)]
+                {
+                    if (Player* caller = ObjectAccessor::FindConnectedPlayer(callerGuid))
+                        callback(caller, Instance().BuildRoster(caller, gear));
+                }));
+        }));
+}
+
+CompanionMgr::Team* CompanionMgr::FindTeam(Player* caller, uint32 teamId)
+{
+    auto const itr = _teams.find(teamId);
+    return itr != _teams.end() && caller->GetGuildId() && itr->second.GuildId == caller->GetGuildId() ? &itr->second
+                                                                                                      : nullptr;
+}
+
+std::vector<CompanionTeam> CompanionMgr::GetTeams(Player* caller) const
+{
+    std::vector<CompanionTeam> teams;
+    if (!caller->GetGuildId())
+        return teams;
+
+    for (auto const& [teamId, team] : _teams)
+    {
+        if (team.GuildId != caller->GetGuildId())
+            continue;
+
+        CompanionTeam& entry = teams.emplace_back();
+        entry.Id = teamId;
+        entry.Name = team.Name;
+        for (ObjectGuid::LowType lowGuid : team.Members)
+        {
+            ObjectGuid const guid = ObjectGuid::Create<HighGuid::Player>(lowGuid);
+            if (IsActiveIn(guid, team.GuildId))
+                entry.Members.push_back(guid);
+        }
+    }
+
+    return teams;
+}
+
+std::string CompanionMgr::CheckTeamName(uint32 guildId, std::string const& name, uint32 ignoreId) const
+{
+    // 0 letters for broken UTF-8 as well
+    std::string copy = name;
+    std::size_t const letters = utf8length(copy);
+    if (!letters || letters > MAX_TEAM_NAME_LETTERS)
+        return Acore::StringFormat("A team name has 1 to {} letters.", MAX_TEAM_NAME_LETTERS);
+
+    // "|" starts a color or link code in the client
+    if (name.find('|') != std::string::npos)
+        return "That team name is not allowed.";
+
+    for (auto const& [teamId, team] : _teams)
+    {
+        if (team.GuildId == guildId && teamId != ignoreId && StringEqualI(team.Name, name))
+            return Acore::StringFormat("Your guild already has a team called {}.", team.Name);
+    }
+
+    return "";
+}
+
+void CompanionMgr::StoreTeam(uint32 teamId, Team const& team)
+{
+    PlayerbotsDatabasePreparedStatement* stmt = PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_REP_COMPANION_TEAM);
+    stmt->SetData(0, teamId);
+    stmt->SetData(1, team.GuildId);
+    stmt->SetData(2, team.Name);
+    PlayerbotsDatabase.Execute(stmt);
+}
+
+void CompanionMgr::EraseTeam(uint32 teamId)
+{
+    _teams.erase(teamId);
+    for (PlayerbotsDatabaseStatements index :
+         {PLAYERBOTS_DEL_COMPANION_TEAM, PLAYERBOTS_DEL_COMPANION_TEAM_MEMBERS})
+    {
+        PlayerbotsDatabasePreparedStatement* stmt = PlayerbotsDatabase.GetPreparedStatement(index);
+        stmt->SetData(0, teamId);
+        PlayerbotsDatabase.Execute(stmt);
+    }
+}
+
+std::string CompanionMgr::CreateTeam(Player* caller, std::string const& name)
+{
+    uint32 const guildId = caller->GetGuildId();
+    if (!guildId)
+        return "Companions belong to a guild. Join or make one first.";
+
+    std::string const error = CheckTeamName(guildId, name, 0);
+    if (!error.empty())
+        return error;
+
+    std::size_t const count = std::count_if(_teams.begin(), _teams.end(),
+                                            [&](auto const& entry) { return entry.second.GuildId == guildId; });
+    if (count >= MAX_TEAMS_PER_GUILD)
+        return Acore::StringFormat("Your guild already has {} teams, the most it can have.", MAX_TEAMS_PER_GUILD);
+
+    uint32 const teamId = _teams.empty() ? 1 : _teams.rbegin()->first + 1;
+    Team const team = {guildId, name, {}};
+    _teams[teamId] = team;
+    StoreTeam(teamId, team);
+    return Acore::StringFormat("Team {} created.", name);
+}
+
+std::string CompanionMgr::RenameTeam(Player* caller, uint32 teamId, std::string const& name)
+{
+    Team* team = FindTeam(caller, teamId);
+    if (!team)
+        return "That team is gone.";
+
+    std::string const error = CheckTeamName(team->GuildId, name, teamId);
+    if (!error.empty())
+        return error;
+
+    team->Name = name;
+    StoreTeam(teamId, *team);
+    return Acore::StringFormat("The team is now called {}.", name);
+}
+
+std::string CompanionMgr::DeleteTeam(Player* caller, uint32 teamId)
+{
+    Team const* team = FindTeam(caller, teamId);
+    if (!team)
+        return "That team is gone.";
+
+    std::string const name = team->Name;
+    EraseTeam(teamId);
+    return Acore::StringFormat("Team {} deleted. Its companions are still in your guild.", name);
+}
+
+std::string CompanionMgr::AddToTeam(Player* caller, uint32 teamId, ObjectGuid guid)
+{
+    Team* team = FindTeam(caller, teamId);
+    if (!team)
+        return "That team is gone.";
+
+    std::string const name = NameOf(guid);
+    if (!IsActiveIn(guid, team->GuildId))
+        return Acore::StringFormat("{} is not a companion of your guild.", name);
+
+    if (!team->Members.insert(guid.GetCounter()).second)
+        return Acore::StringFormat("{} is already in {}.", name, team->Name);
+
+    PlayerbotsDatabasePreparedStatement* stmt =
+        PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_REP_COMPANION_TEAM_MEMBER);
+    stmt->SetData(0, teamId);
+    stmt->SetData(1, guid.GetCounter());
+    PlayerbotsDatabase.Execute(stmt);
+    return Acore::StringFormat("{} added to {}.", name, team->Name);
+}
+
+std::string CompanionMgr::RemoveFromTeam(Player* caller, uint32 teamId, ObjectGuid guid)
+{
+    Team* team = FindTeam(caller, teamId);
+    if (!team)
+        return "That team is gone.";
+
+    std::string const name = NameOf(guid);
+    if (!team->Members.erase(guid.GetCounter()))
+        return Acore::StringFormat("{} is not in {}.", name, team->Name);
+
+    PlayerbotsDatabasePreparedStatement* stmt =
+        PlayerbotsDatabase.GetPreparedStatement(PLAYERBOTS_DEL_COMPANION_TEAM_MEMBER);
+    stmt->SetData(0, teamId);
+    stmt->SetData(1, guid.GetCounter());
+    PlayerbotsDatabase.Execute(stmt);
+    return Acore::StringFormat("{} removed from {}.", name, team->Name);
+}
+
+std::string CompanionMgr::CallTeam(Player* caller, uint32 teamId)
+{
+    Team const* team = FindTeam(caller, teamId);
+    if (!team)
+        return "That team is gone.";
+
+    // A Dungeon Finder or battleground group takes nobody in from outside
+    Group const* group = caller->GetGroup();
+    bool const canInvite = !group || (!group->isLFGGroup() && !group->isBGGroup() && !group->isBFGroup());
+    uint32 called = 0;
+    uint32 here = 0;
+    std::size_t busyCount = 0;
+    std::string busy;
+    for (ObjectGuid::LowType lowGuid : team->Members)
+    {
+        ObjectGuid const guid = ObjectGuid::Create<HighGuid::Player>(lowGuid);
+        if (!IsActiveIn(guid, team->GuildId))
+            continue;
+
+        Player* bot = ObjectAccessor::FindConnectedPlayer(guid);
+        if (!bot)
+        {
+            // Joins the caller's group by itself once it is in, which becomes a raid when it has to
+            Login(caller, guid);
+            ++called;
+        }
+        else if (MasterOf(bot) != caller)
+        {
+            if (++busyCount <= MAX_BUSY_NAMES)
+                busy += (busy.empty() ? "" : ", ") + bot->GetName();
+        }
+        else
+        {
+            ++here;
+            if (canInvite && !bot->GetGroup())
+                PlayerbotWorldThreadProcessor::instance().QueueOperation(
+                    std::make_unique<GroupInviteOperation>(caller->GetGUID(), guid));
+        }
+    }
+
+    if (!called && !here && busy.empty())
+        return Acore::StringFormat("{} has no companions yet.", team->Name);
+
+    std::string text = Acore::StringFormat("Calling {} of {}.", called, team->Name);
+    if (here)
+        text += Acore::StringFormat(" {} already with you.", here);
+
+    if (!busy.empty())
+    {
+        if (busyCount > MAX_BUSY_NAMES)
+            busy += Acore::StringFormat(" and {} more", busyCount - MAX_BUSY_NAMES);
+
+        text += Acore::StringFormat(" Out with someone else: {}.", busy);
+    }
+
+    return text;
+}
+
+std::string CompanionMgr::DismissTeam(Player* caller, uint32 teamId)
+{
+    Team const* team = FindTeam(caller, teamId);
+    PlayerbotMgr* mgr = GET_PLAYERBOT_MGR(caller);
+    if (!team || !mgr)
+        return "That team is gone.";
+
+    uint32 count = 0;
+    for (ObjectGuid::LowType lowGuid : team->Members)
+    {
+        ObjectGuid const guid = ObjectGuid::Create<HighGuid::Player>(lowGuid);
+        if (!IsCompanion(guid) || !mgr->GetPlayerBot(guid))
+            continue;
+
+        mgr->LogoutPlayerBot(guid);
+        ++count;
+    }
+
+    return Acore::StringFormat("{} companions logged out.", count);
+}
+
+void CompanionMgr::OnGuildDisband(uint32 guildId)
+{
+    std::vector<uint32> teamIds;
+    for (auto const& [teamId, team] : _teams)
+    {
+        if (team.GuildId == guildId)
+            teamIds.push_back(teamId);
+    }
+
+    for (uint32 teamId : teamIds)
+        EraseTeam(teamId);
 }
 
 void CompanionMgr::OnGuildMemberRemoved(Player* player)
