@@ -19,9 +19,9 @@
 # Guide line 7 (Ambush while Shadowed at 2 combo points or fewer, "only with 2 enemies") is the single list's Shadowed
 # Ambush (subtlety.yaml): this list plays at three or more enemies, where the guide says Fan of Knives instead.
 # Deviations (reported): Rupture (line 5) goes above Deadly Throw / Eviscerate, because both of those hold at every five
-# combo point press and the guide's order would leave Rupture dead; Eviscerate also plays when the capstone is known but
-# no thrown weapon is equipped (Deadly Throw is impossible); Fan of Knives needs 4 combo points or fewer (the points
-# would be lost at five; Death from Above, Deadly Throw and Eviscerate spend them).
+# combo point press and the guide's order would leave Rupture dead; Deadly Throw only out of reach (a ranged spell,
+# refused as "too close" in melee range), so Eviscerate below it plays with the capstone too; Fan of Knives needs 4
+# combo points or fewer (the points would be lost at five; Death from Above, Deadly Throw and Eviscerate spend them).
 strategy: rogue/subtlety-pack
 class: rogue
 conditions:
@@ -53,13 +53,13 @@ rows:
   - do: subt pack rupture
     when: pack and rot and known("rupture") and cp == 5 and long_lived and not aura(target, 1943, own)
     relevance: normal + 9.935
-  # 3: Deadly Throw at 5 combo points with Throwing Specialization's capstone (it hits 3 targets)
+  # 3: Deadly Throw at 5 combo points with Throwing Specialization's capstone (it hits 3 targets), out of melee reach
   - do: subt pack deadly throw
-    when: pack and rot and known("deadly throw") and cp == 5 and capstone
+    when: pack and rot and known("deadly throw") and cp == 5 and capstone and not in_range(target, 5)
     relevance: normal + 9.93
-  # 4: Eviscerate at 5 combo points without the capstone (or without a thrown weapon to use it with)
+  # 4: Eviscerate at 5 combo points when Deadly Throw above does not play
   - do: subt pack eviscerate
-    when: pack and rot and known("eviscerate") and cp == 5 and not capstone
+    when: pack and rot and known("eviscerate") and cp == 5
     relevance: normal + 9.92
   # 6: Fan of Knives at 50 energy (not at five combo points: the points are lost)
   - do: subt pack fan of knives
