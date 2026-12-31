@@ -9,6 +9,7 @@
 #include "BattlefieldScript.h"
 #include "Channel.h"
 #include "CheckMountStateAction.h"
+#include "CompanionMgr.h"
 #include "Config.h"
 #include "BuiltInConfig.h"
 #include "DBUpdater.h"
@@ -565,6 +566,8 @@ public:
         LOG_INFO("server.loading", ">> Loaded playerbots config in {} ms", GetMSTimeDiffToNow(oldMSTime));
         LOG_INFO("server.loading", " ");
 
+        CompanionMgr::Instance().Load();  // Custom: bot companions
+
         PlayerbotSpellRepository::Instance().Initialize();
         CheckMountStateAction::LoadPreferredMounts();
 
@@ -643,6 +646,7 @@ public:
 
 void AddPlayerbotsSecureLoginScripts();
 void AddPlayerbotsStrategyDataScripts();
+void AddPlayerbotsCompanionScripts();
 void AddPlayerbotsSelfBotAfkScripts();
 void AddSC_Aq40BotScripts();
 void AddSC_BlackTempleBotScripts();
@@ -670,6 +674,7 @@ void AddPlayerbotsScripts()
     AddPlayerbotsStrategyDataScripts();
     AddPlayerbotsSelfBotAfkScripts();
     AddPlayerbotsCommandscripts();
+    AddPlayerbotsCompanionScripts();
     PlayerBotsGuildValidationScript();
     AddSC_Aq40BotScripts();
     AddSC_BlackTempleBotScripts();

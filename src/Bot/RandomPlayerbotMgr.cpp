@@ -3691,6 +3691,12 @@ void RandomPlayerbotMgr::RandomTeleportForRpg(Player* bot)
     RandomTeleport(bot, rpgLocsCacheLevel[race][level], true);
 }
 
+void RandomPlayerbotMgr::RemoveFromPool(uint32 bot)
+{
+    SetEventValue(bot, "add", 0, 0);
+    currentBots.erase(bot);
+}
+
 void RandomPlayerbotMgr::Remove(Player* bot)
 {
     ObjectGuid owner = bot->GetGUID();

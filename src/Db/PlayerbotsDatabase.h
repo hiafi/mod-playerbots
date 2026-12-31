@@ -118,6 +118,10 @@ enum PlayerbotsDatabaseStatements : uint32
     PLAYERBOTS_REP_HERO_PROFILE,
     PLAYERBOTS_DEL_HERO_PROFILE,
 
+    // Custom: bot companions
+    PLAYERBOTS_SEL_COMPANIONS,
+    PLAYERBOTS_REP_COMPANION,
+
     MAX_PLAYERBOTS_STATEMENTS
 };
 

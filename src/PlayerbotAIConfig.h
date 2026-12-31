@@ -433,6 +433,7 @@ public:
     bool ResetInstanceIdForAltBots;
     float AutoInitEquipLevelLimitRatio;
     int32 MaxAddedBots;
+    uint32 MaxCompanionsPerGuild;  // Custom: bot companions
     int32 AddClassCommand;
     int32 AddClassAccountPoolSize;
     bool AddClassRandomCharacter;

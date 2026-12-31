@@ -53,6 +53,9 @@ public:
     virtual ~RandomPlayerbotFactory() {}
 
     Player* CreateRandomBot(WorldSession* session, uint8 cls, std::unordered_map<NameRaceAndGender, std::vector<std::string>>& names);
+    // Custom: bot companions - one character with a random look, not saved yet; nullptr on failure
+    static Player* CreateCharacter(WorldSession* session, uint8 race, uint8 cls, uint8 gender, std::string const& name);
+    static bool CanCreate(uint8 race, uint8 cls);
     static void CreateRandomBots();
     static std::string const CreateRandomGuildName();
     static uint32 CalculateTotalAccountCount();

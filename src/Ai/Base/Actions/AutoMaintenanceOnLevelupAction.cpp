@@ -7,6 +7,7 @@
 #include "AutoMaintenanceOnLevelupAction.h"
 #include "AiFactory.h"
 #include "BroadcastHelper.h"
+#include "CompanionMgr.h"
 #include "DeathKnightReworkIds.h"
 #include "HeroMechanics.h"
 #include "PlayerbotAIConfig.h"
@@ -55,7 +56,8 @@ void AutoMaintenanceOnLevelupAction::AutoTeleportForLevel()
 
 void AutoMaintenanceOnLevelupAction::AutoPickTalents()
 {
-    bool const isRandomBot = sRandomPlayerbotMgr.IsRandomBot(bot);
+    // Custom: a companion levels its talents like a random bot does
+    bool const isRandomBot = sRandomPlayerbotMgr.IsRandomBot(bot) || CompanionMgr::Instance().IsCompanion(bot);
     if (!(isRandomBot ? sPlayerbotAIConfig.AutoPickTalents
                       : sPlayerbotAIConfig.AutoPickTalentsForPlayerControlledBots))
         return;
@@ -103,14 +105,16 @@ void AutoMaintenanceOnLevelupAction::AutoLearnSpell()
 void AutoMaintenanceOnLevelupAction::LearnSpells(std::ostringstream* out)
 {
     BroadcastHelper::BroadcastLevelup(botAI, bot);
-    if (sPlayerbotAIConfig.AutoLearnTrainerSpells && sRandomPlayerbotMgr.IsRandomBot(bot))
+    // Custom: a companion learns its spells like a random bot does
+    bool const learnsAlone = sRandomPlayerbotMgr.IsRandomBot(bot) || CompanionMgr::Instance().IsCompanion(bot);
+    if (sPlayerbotAIConfig.AutoLearnTrainerSpells && learnsAlone)
         LearnTrainerSpells(out);
     // Custom: Classless Hero HC10 - an addclass Hero bot has no class trainer (core refuses a Hero at every one), so
     // it learns its profile kit up to the new level here; a stock addclass bot still goes to its trainer
     else if (sPlayerbotAIConfig.AutoLearnTrainerSpells && Hero::IsHero(bot))
         PlayerbotFactory(bot, bot->GetLevel()).InitClassSpells();
 
-    if (sPlayerbotAIConfig.AutoLearnQuestSpells && sRandomPlayerbotMgr.IsRandomBot(bot))
+    if (sPlayerbotAIConfig.AutoLearnQuestSpells && learnsAlone)
         LearnQuestSpells(out);
 }
 

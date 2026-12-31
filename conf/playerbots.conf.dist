@@ -153,6 +153,10 @@ Playerbots.RandomBotCountMode = 0
 # The maximum number of bots that a player can control simultaneously
 Playerbots.MaxAddedBots = 40
 
+# The maximum number of companions (persistent bots, .companion commands) a player guild can have
+# Default: 40 (0 = no new companions)
+Playerbots.MaxCompanionsPerGuild = 40
+
 # Enable/Disable creating bots by addclass command (0 = GM only, 1 = enabled)
 # Default: 1 (enabled)
 Playerbots.AddClassCommand = 1
