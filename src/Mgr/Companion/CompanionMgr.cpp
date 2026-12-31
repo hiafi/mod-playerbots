@@ -23,7 +23,6 @@
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotFactory.h"
-#include "PlayerbotGuildMgr.h"
 #include "PlayerbotMgr.h"
 #include "PlayerbotOperations.h"
 #include "PlayerbotWorldThreadProcessor.h"
@@ -100,22 +99,22 @@ namespace
         }
     }
 
-    // Logs a companion out after it left its guild; queued because the guild code still uses the player
-    class CompanionLeftGuildOperation : public PlayerbotOperation
+    // Logs out a companion that has no guild or no master; queued because the caller still uses the player
+    class CompanionLogoutOperation : public PlayerbotOperation
     {
     public:
-        explicit CompanionLeftGuildOperation(ObjectGuid guid) : _guid(guid) {}
+        explicit CompanionLogoutOperation(ObjectGuid guid) : _guid(guid) {}
 
         bool Execute() override { return CompanionMgr::LogoutFromMaster(_guid); }
 
         ObjectGuid GetBotGuid() const override { return _guid; }
         uint32 GetPriority() const override { return 50; }
-        std::string GetName() const override { return "CompanionLeftGuild"; }
+        std::string GetName() const override { return "CompanionLogout"; }
 
         bool IsValid() const override
         {
             Player* bot = ObjectAccessor::FindConnectedPlayer(_guid);
-            return bot && !bot->GetGuildId();
+            return bot && (!bot->GetGuildId() || !MasterOf(bot));
         }
 
     private:
@@ -286,7 +285,8 @@ std::string CompanionMgr::Recruit(Player* caller, ObjectGuid targetGuid)
         return BringBack(caller, guild, targetGuid, companion);
 
     Player* bot = ObjectAccessor::FindPlayer(targetGuid);
-    if (!bot || !GET_PLAYERBOT_AI(bot) || !sRandomPlayerbotMgr.IsRandomBot(bot))
+    if (!bot || !GET_PLAYERBOT_AI(bot) || !sRandomPlayerbotMgr.IsRandomBot(bot) ||
+        !sRandomPlayerbotMgr.GetPlayerBot(targetGuid))
         return Acore::StringFormat("{} can't be recruited: only a random bot that is online can.", name);
 
     return RecruitRandomBot(caller, guild, bot);
@@ -317,7 +317,10 @@ std::string CompanionMgr::RecruitRandomBot(Player* caller, Guild* guild, Player*
     }
 
     uint32 const oldGuildId = bot->GetGuildId();
-    if (oldGuildId && oldGuildId != guild->GetId() && PlayerbotGuildMgr::instance().IsRealGuild(oldGuildId))
+    Guild* oldGuild = oldGuildId != guild->GetId() ? sGuildMgr->GetGuildById(oldGuildId) : nullptr;
+    // By the leader's account: PlayerbotGuildMgr's cache does not know a new guild for up to an hour
+    if (oldGuild && !sPlayerbotAIConfig.IsInRandomAccountList(
+                        sCharacterCache->GetCharacterAccountIdByGuid(oldGuild->GetLeaderGUID())))
         return Acore::StringFormat("{} is in another player's guild.", name);
 
     uint32 const accountId = EnsureAccount();
@@ -326,7 +329,7 @@ std::string CompanionMgr::RecruitRandomBot(Player* caller, Guild* guild, Player*
 
     if (oldGuildId != guild->GetId())
     {
-        if (Guild* oldGuild = sGuildMgr->GetGuildById(oldGuildId))
+        if (oldGuild)
             oldGuild->DeleteMember(guid, false, false, true);
 
         if (!guild->AddMember(guid))
@@ -339,15 +342,16 @@ std::string CompanionMgr::RecruitRandomBot(Player* caller, Guild* guild, Player*
     sRandomPlayerbotMgr.RemoveFromPool(guid.GetCounter());
     sRandomPlayerbotMgr.LogoutPlayerBot(guid);  // deletes bot
 
-    // Direct, so that the pool refill can't still find the character on its old account. The logout save, queued just
-    // above, does not write the account
-    CharacterDatabase.DirectExecute("UPDATE characters SET account = {} WHERE guid = {}", accountId, guid.GetCounter());
-    sCharacterCache->UpdateCharacterAccountId(guid, accountId);
-
+    // Before the account change: the row counts only once the account matches, so a crash in between loses nothing
     Companion companion;
     companion.GuildId = guild->GetId();
     companion.RecruiterGuid = caller->GetGUID().GetCounter();
     Store(guid, companion);
+
+    // Direct, so that the pool refill can't still find the character on its old account. The logout save, queued just
+    // above, does not write the account
+    CharacterDatabase.DirectExecute("UPDATE characters SET account = {} WHERE guid = {}", accountId, guid.GetCounter());
+    sCharacterCache->UpdateCharacterAccountId(guid, accountId);
 
     LOG_INFO("playerbots", "Companion {} (guid {}) recruited by {} for guild {}", name, guid.GetCounter(),
              caller->GetName(), guild->GetId());
@@ -417,24 +421,23 @@ std::string CompanionMgr::Create(Player* caller, uint8 cls, uint8 race, uint8 ge
     if (!bot)
         return "The character could not be created. See the server log.";
 
+    // Stored first, and kept even if the guild refuses the character, so its maker can bring it in later
+    ObjectGuid const guid = bot->GetGUID();
+    Companion companion;
+    companion.GuildId = guild->GetId();
+    companion.RecruiterGuid = caller->GetGUID().GetCounter();
+    companion.StartLevel = std::max(caller->GetLevel(), bot->GetLevel());
+    Store(guid, companion);
+
     // Committed before it joins the guild, which reads the character back from the database
     CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
     bot->SaveToDB(trans, true, false);
     CharacterDatabase.DirectCommitTransaction(trans);
 
-    ObjectGuid const guid = bot->GetGUID();
     sCharacterCache->AddCharacterCacheEntry(guid, accountId, name, gender, race, cls, bot->GetLevel());
-
-    Companion companion;
-    companion.GuildId = guild->GetId();
-    companion.RecruiterGuid = caller->GetGUID().GetCounter();
-    companion.StartLevel = std::max(caller->GetLevel(), bot->GetLevel());
 
     bot->CleanupsBeforeDelete();
     delete bot;
-
-    // Stored even if the guild refuses it, so its maker can bring it in later
-    Store(guid, companion);
 
     LOG_INFO("playerbots", "Companion {} (guid {}) created by {} for guild {}", name, guid.GetCounter(),
              caller->GetName(), companion.GuildId);
@@ -588,9 +591,12 @@ void CompanionMgr::OnBotLogin(Player* bot)
     if (!Find(bot->GetGUID(), companion))
         return;
 
-    // Released while this login was still loading
-    if (!bot->GetGuildId())
+    // Released, or its master logged out, while this login was still loading
+    if (!bot->GetGuildId() || !MasterOf(bot))
+    {
         OnGuildMemberRemoved(bot);
+        return;
+    }
 
     // A former random bot may carry it (RandomBotFixedLevel)
     bot->RemovePlayerFlag(PLAYER_FLAGS_NO_XP_GAIN);
@@ -601,6 +607,15 @@ void CompanionMgr::OnBotLogin(Player* bot)
     PlayerbotFactory factory(bot, companion.StartLevel, START_GEAR_QUALITY,
                              PlayerbotFactory::CalcMixedGearScore(START_GEAR_ITEM_LEVEL, START_GEAR_QUALITY));
     factory.Randomize(false);
+
+    // White and grey items can pass the factory's score limit
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+    {
+        Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+        if (item && item->GetTemplate()->ItemLevel > START_GEAR_ITEM_LEVEL)
+            bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
+    }
+
     bot->SaveToDB(false, false);
 
     companion.StartLevel = 0;
@@ -611,16 +626,23 @@ void CompanionMgr::OnGuildMemberRemoved(Player* player)
 {
     if (IsCompanion(player))
         PlayerbotWorldThreadProcessor::instance().QueueOperation(
-            std::make_unique<CompanionLeftGuildOperation>(player->GetGUID()));
+            std::make_unique<CompanionLogoutOperation>(player->GetGUID()));
 }
 
 bool CompanionMgr::LogoutFromMaster(ObjectGuid guid)
 {
     Player* master = MasterOf(ObjectAccessor::FindConnectedPlayer(guid));
     PlayerbotMgr* mgr = master ? GET_PLAYERBOT_MGR(master) : nullptr;
-    if (!mgr || !mgr->GetPlayerBot(guid))
+    if (mgr && mgr->GetPlayerBot(guid))
+    {
+        mgr->LogoutPlayerBot(guid);
+        return true;
+    }
+
+    // Where a login ends up when its master is gone before it finishes
+    if (!sRandomPlayerbotMgr.GetPlayerBot(guid))
         return false;
 
-    mgr->LogoutPlayerBot(guid);
+    sRandomPlayerbotMgr.LogoutPlayerBot(guid);
     return true;
 }

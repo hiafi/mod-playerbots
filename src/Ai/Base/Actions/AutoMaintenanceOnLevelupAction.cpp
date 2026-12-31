@@ -21,18 +21,21 @@ bool AutoMaintenanceOnLevelupAction::Execute(Event /*event*/)
 {
     AutoPickTalents();
 
+    // Custom: the bots whose talents were just picked, see AutoPickTalents
+    bool const levelsAlone = sRandomPlayerbotMgr.IsRandomBot(bot) || CompanionMgr::Instance().IsCompanion(bot);
+
     // Rework: a Blood Death Knight becomes a tank at level 10 (Blood Presence). The engines cache the strategy type
     // when they start, so rebuild the strategies once, now that the talents are picked
     // Custom: HC10 profile class
     if (PlayerbotAI::BotClass(bot) == CLASS_DEATH_KNIGHT && bot->GetLevel() == ai::dk_rework::TANK_MIN_LEVEL &&
-        sRandomPlayerbotMgr.IsRandomBot(bot))
+        levelsAlone)
         botAI->ResetStrategies();
 
     // Rework: a rogue's spec, and with it the tank role of the Combat tank build, starts with its first talent point.
     // The engines cache the strategy type when they start, so rebuild the strategies once, now that it is picked
     // Custom: HC10 profile class
     if (PlayerbotAI::BotClass(bot) == CLASS_ROGUE && bot->GetLevel() == ai::rogue_rework::FIRST_TALENT_LEVEL &&
-        sRandomPlayerbotMgr.IsRandomBot(bot))
+        levelsAlone)
         botAI->ResetStrategies();
 
     AutoLearnSpell();
