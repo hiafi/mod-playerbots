@@ -10,12 +10,15 @@
 #include "ArenaTeam.h"
 #include "ArenaTeamMgr.h"
 #include "CharacterCache.h"
+#include "Creature.h"
 #include "DatabaseEnv.h"
+#include "GameObject.h"
 #include "Group.h"
 #include "Guild.h"
 #include "GuildMgr.h"
 #include "HunterMechanics.h"
 #include "Log.h"
+#include "LootMgr.h"
 #include "Map.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
@@ -47,13 +50,20 @@ namespace
     // Must not start with a random bot account prefix ("rndbot", "rndcl"): the bot wipe and the pool pick by prefix
     constexpr char const* COMPANION_ACCOUNT = "COMPANIONS";
 
-    // A companion made from scratch starts in plain gear, up to the cap on self-obtained gear
+    // A companion made from scratch starts in plain gear, and never above this whatever the cap is set to
+    constexpr uint32 START_GEAR_ITEM_LEVEL = 60;
     constexpr uint32 START_GEAR_QUALITY = ITEM_QUALITY_UNCOMMON;
 
-    bool IsAboveCap(ItemTemplate const* proto)
+    uint32 PlainGearItemLevel()
     {
         uint32 const cap = sPlayerbotAIConfig.CompanionSelfGearItemLevel;
-        if (!cap || !proto || proto->ItemLevel <= cap)
+        return cap ? std::min(cap, START_GEAR_ITEM_LEVEL) : START_GEAR_ITEM_LEVEL;
+    }
+
+    // Weapons, armor and tier tokens above the item level; 0 = no limit
+    bool IsGearAbove(ItemTemplate const* proto, uint32 itemLevel)
+    {
+        if (!itemLevel || !proto || proto->ItemLevel <= itemLevel)
             return false;
 
         // Tier tokens are epic junk
@@ -67,18 +77,17 @@ namespace
     PlayerbotFactory PlainGearFactory(Player* bot, uint32 level)
     {
         return PlayerbotFactory(bot, level, START_GEAR_QUALITY,
-                                PlayerbotFactory::CalcMixedGearScore(sPlayerbotAIConfig.CompanionSelfGearItemLevel,
-                                                                     START_GEAR_QUALITY));
+                                PlayerbotFactory::CalcMixedGearScore(PlainGearItemLevel(), START_GEAR_QUALITY));
     }
 
     // True when it took something off
-    bool DestroyEquippedAboveCap(Player* bot)
+    bool DestroyEquippedAbove(Player* bot, uint32 itemLevel)
     {
         bool removed = false;
         for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
         {
             Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-            if (item && IsAboveCap(item->GetTemplate()))
+            if (item && IsGearAbove(item->GetTemplate(), itemLevel))
             {
                 bot->DestroyItem(INVENTORY_SLOT_BAG_0, slot, true);
                 removed = true;
@@ -86,6 +95,35 @@ namespace
         }
 
         return removed;
+    }
+
+    // The item is one the looter can hand out of the loot window it has open, not something the bot looted, made or
+    // was rewarded with in the meantime
+    bool IsHandedOut(Player* looter, Player* bot, uint32 itemId)
+    {
+        ObjectGuid const lootGuid = looter->GetLootGUID();
+        Loot const* loot = nullptr;
+        if (lootGuid.IsCreatureOrVehicle())
+        {
+            if (Creature* creature = ObjectAccessor::GetCreature(*looter, lootGuid))
+                loot = &creature->loot;
+        }
+        else if (lootGuid.IsGameObject())
+        {
+            if (GameObject* go = ObjectAccessor::GetGameObject(*looter, lootGuid))
+                loot = &go->loot;
+        }
+
+        if (!loot)
+            return false;
+
+        // With the same window open the bot can only take items under the threshold itself
+        bool const sameWindow = bot->GetLootGUID() == lootGuid;
+        auto const matches = [&](LootItem const& item)
+        { return item.itemid == itemId && !item.is_looted && !(sameWindow && item.is_underthreshold); };
+
+        return std::any_of(loot->items.begin(), loot->items.end(), matches) ||
+               std::any_of(loot->quest_items.begin(), loot->quest_items.end(), matches);
     }
 
     std::string NameOf(ObjectGuid guid)
@@ -230,7 +268,7 @@ bool CompanionMgr::IsPerson(Player* player) { return IsRealPlayer(player) || (pl
 
 bool CompanionMgr::IsAboveSelfGearCap(Player* bot, ItemTemplate const* proto) const
 {
-    return IsAboveCap(proto) && IsCompanion(bot);
+    return IsGearAbove(proto, sPlayerbotAIConfig.CompanionSelfGearItemLevel) && IsCompanion(bot);
 }
 
 bool CompanionMgr::IsEquipBlocked(Player* bot, Item* item) const
@@ -274,9 +312,8 @@ void CompanionMgr::OnItemStored(Player* bot, Item* item)
     if (!group || group->GetLootMethod() != MASTER_LOOT)
         return;
 
-    // The master looter hands items out of an open loot window. With a window of its own the bot looted this itself
     Player* looter = ObjectAccessor::FindConnectedPlayer(group->GetMasterLooterGuid());
-    if (IsPerson(looter) && looter->GetLootGUID() && !bot->GetLootGUID())
+    if (IsPerson(looter) && IsHandedOut(looter, bot, item->GetEntry()))
         MarkAssigned(bot, item);
 }
 
@@ -479,9 +516,13 @@ std::string CompanionMgr::RecruitRandomBot(Player* caller, Guild* guild, Player*
 
     LeaveArenaTeams(bot);
 
-    // It keeps its gear up to the cap. Saved by the logout below
-    if (DestroyEquippedAboveCap(bot))
+    // It keeps its gear up to the cap. White and grey items can pass the factory's score limit. Saved by the logout
+    uint32 const cap = sPlayerbotAIConfig.CompanionSelfGearItemLevel;
+    if (DestroyEquippedAbove(bot, cap))
+    {
         PlainGearFactory(bot, bot->GetLevel()).InitEquipment(true);
+        DestroyEquippedAbove(bot, cap);
+    }
 
     // Out of the pool first, so the pool does not log it back in. Its spec slot stays stored
     sRandomPlayerbotMgr.RemoveFromPool(guid.GetCounter());
@@ -754,7 +795,7 @@ void CompanionMgr::OnBotLogin(Player* bot)
     PlainGearFactory(bot, companion.StartLevel).Randomize(false);
 
     // White and grey items can pass the factory's score limit
-    DestroyEquippedAboveCap(bot);
+    DestroyEquippedAbove(bot, PlainGearItemLevel());
 
     bot->SaveToDB(false, false);
 

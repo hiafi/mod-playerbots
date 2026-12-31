@@ -71,9 +71,15 @@ uint8 EquipAction::GetSmallestBagSlot()
 void EquipAction::EquipItem(FindItemVisitor* visitor)
 {
     IterateItems(visitor);
-    std::vector<Item*> items = visitor->GetResult();
-    if (!items.empty())
-        EquipItem(*items.begin());
+    for (Item* item : visitor->GetResult())
+    {
+        // Custom: bot companions, of two copies only one may be a player's gift
+        if (CompanionMgr::Instance().IsEquipBlocked(bot, item))
+            continue;
+
+        EquipItem(item);
+        return;
+    }
 }
 
 void EquipAction::EquipItem(Item* item)
