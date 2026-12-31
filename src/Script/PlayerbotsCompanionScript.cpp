@@ -7,6 +7,7 @@
 #include "Chat.h"
 #include "CommandScript.h"
 #include "CompanionMgr.h"
+#include "Guild.h"
 #include "GuildScript.h"
 #include "ObjectMgr.h"
 #include "Player.h"
@@ -166,12 +167,14 @@ public:
 class CompanionGuildScript : public GuildScript
 {
 public:
-    CompanionGuildScript() : GuildScript("CompanionGuildScript", {GUILDHOOK_ON_REMOVE_MEMBER}) {}
+    CompanionGuildScript() : GuildScript("CompanionGuildScript", {GUILDHOOK_ON_REMOVE_MEMBER, GUILDHOOK_ON_DISBAND}) {}
 
     void OnRemoveMember(Guild* /*guild*/, Player* player, bool /*isDisbanding*/, bool /*isKicked*/) override
     {
         CompanionMgr::Instance().OnGuildMemberRemoved(player);
     }
+
+    void OnDisband(Guild* guild) override { CompanionMgr::Instance().OnGuildDisband(guild->GetId()); }
 };
 
 class CompanionPlayerScript : public PlayerScript
@@ -179,7 +182,8 @@ class CompanionPlayerScript : public PlayerScript
 public:
     CompanionPlayerScript()
         : PlayerScript("CompanionPlayerScript", {PLAYERHOOK_CAN_EQUIP_ITEM, PLAYERHOOK_ON_STORE_NEW_ITEM,
-                                                 PLAYERHOOK_ON_AFTER_MOVE_ITEM_TO_INVENTORY})
+                                                 PLAYERHOOK_ON_AFTER_MOVE_ITEM_TO_INVENTORY,
+                                                 PLAYERHOOK_ON_BEFORE_LOGOUT})
     {
     }
 
@@ -199,6 +203,8 @@ public:
     {
         CompanionMgr::Instance().OnItemMoved(player, item);
     }
+
+    void OnPlayerBeforeLogout(Player* player) override { CompanionMgr::Instance().SaveSpec(player); }
 };
 
 void AddPlayerbotsCompanionScripts()
